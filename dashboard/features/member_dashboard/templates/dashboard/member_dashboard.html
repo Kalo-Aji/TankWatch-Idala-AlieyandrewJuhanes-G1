@@ -1,8 +1,33 @@
 {% extends "base.html" %}
 
-{% block title %}LPG Simulation | TankWatch{% endblock %}
+{% block title %}TankWatch{% endblock %}
 
 {% block content %}
+{% if remaining_percent <= 15 %}
+<div id="low-lpg-alert" class="modal fade" tabindex="-1" aria-labelledby="low-lpg-alert-title" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-danger">
+      <div class="modal-header bg-danger text-white">
+        <h5 id="low-lpg-alert-title" class="modal-title">
+          <i class="bi bi-exclamation-triangle-fill me-2"></i>Low LPG Alert
+        </h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <p class="mb-1 fw-bold text-danger">Your LPG level is 15% or lower.</p>
+        <p class="mb-0 text-secondary">
+          Remaining: <strong id="low-lpg-remaining">{{ tank.remaining_kg|floatformat:2 }} kg</strong>
+          (<strong id="low-lpg-percent">{{ remaining_percent|floatformat:1 }}%</strong>).
+        </p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-danger" data-bs-dismiss="modal">Acknowledge Alert</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+
 <div class="row mb-4">
   <div class="col-12">
     <div class="card card-modern p-4" style="background: linear-gradient(135deg, #064e3b 0%, #0f172a 100%); border-left: 5px solid #10b981;">
@@ -177,6 +202,63 @@
     const amountInput = document.getElementById("{{ consumption_form.amount_kg.id_for_label }}");
     const consumptionHelp = document.getElementById("consumption-help");
     const saveButton = document.getElementById("save-consumption-button");
+    let lowLpgAlert = document.getElementById("low-lpg-alert");
+    const lowLpgRemaining = document.getElementById("low-lpg-remaining");
+    const lowLpgPercent = document.getElementById("low-lpg-percent");
+    let lowLpgModal = null;
+    let hasShownLowLpgAlert = false;
+
+    const updateLowLpgAlert = (percent, remainingKg) => {
+      if (percent <= 15) {
+        if (!lowLpgAlert) {
+          lowLpgAlert = document.createElement("div");
+          lowLpgAlert.id = "low-lpg-alert";
+          lowLpgAlert.className = "modal fade";
+          lowLpgAlert.tabIndex = -1;
+          lowLpgAlert.setAttribute("aria-labelledby", "low-lpg-alert-title");
+          lowLpgAlert.setAttribute("aria-hidden", "true");
+          lowLpgAlert.innerHTML = `
+            <div class="modal-dialog modal-dialog-centered">
+              <div class="modal-content border-danger">
+                <div class="modal-header bg-danger text-white">
+                  <h5 id="low-lpg-alert-title" class="modal-title">
+                    <i class="bi bi-exclamation-triangle-fill me-2"></i>Low LPG Alert
+                  </h5>
+                  <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                  <p class="mb-1 fw-bold text-danger">Your LPG level is 15% or lower.</p>
+                  <p class="mb-0 text-secondary">
+                    Remaining: <strong id="low-lpg-remaining"></strong>
+                    (<strong id="low-lpg-percent"></strong>).
+                  </p>
+                </div>
+                <div class="modal-footer">
+                  <button type="button" class="btn btn-danger" data-bs-dismiss="modal">Acknowledge Alert</button>
+                </div>
+              </div>
+            </div>`;
+          document.querySelector("main").appendChild(lowLpgAlert);
+        }
+
+        const dynamicRemaining = document.getElementById("low-lpg-remaining");
+        const dynamicPercent = document.getElementById("low-lpg-percent");
+        if (dynamicRemaining) dynamicRemaining.textContent = `${remainingKg.toFixed(2)} kg`;
+        if (dynamicPercent) dynamicPercent.textContent = `${percent.toFixed(1)}%`;
+
+        if (lowLpgRemaining) lowLpgRemaining.textContent = `${remainingKg.toFixed(2)} kg`;
+        if (lowLpgPercent) lowLpgPercent.textContent = `${percent.toFixed(1)}%`;
+
+        if (!hasShownLowLpgAlert && window.bootstrap) {
+          lowLpgModal = bootstrap.Modal.getOrCreateInstance(lowLpgAlert);
+          lowLpgModal.show();
+          hasShownLowLpgAlert = true;
+        }
+      } else if (lowLpgModal) {
+        lowLpgModal.hide();
+        hasShownLowLpgAlert = false;
+      }
+    };
 
     const refreshSimulation = async () => {
       if (document.visibilityState === "hidden") return;
@@ -214,12 +296,18 @@
         consumptionHelp.textContent =
           `Enter an amount from 0.01 kg up to your remaining ${remainingKg.toFixed(2)} kg.`;
         saveButton.disabled = remainingKg <= 0;
+        updateLowLpgAlert(percent, remainingKg);
       } catch (error) {
         console.error("Could not refresh LPG simulation status.", error);
       }
     };
 
     refreshSimulation();
+    if (lowLpgAlert && window.bootstrap) {
+      lowLpgModal = bootstrap.Modal.getOrCreateInstance(lowLpgAlert);
+      lowLpgModal.show();
+      hasShownLowLpgAlert = true;
+    }
     window.setInterval(refreshSimulation, 5000);
   })();
 </script>

@@ -10,10 +10,10 @@ class GasConsumptionForm(forms.Form):
         min_value=Decimal("0.01"),
         max_digits=5,
         decimal_places=2,
-        widget=forms.NumberInput(
+        widget=forms.TextInput(
             attrs={
                 "class": "form-control",
-                "step": "0.01",
+                "inputmode": "decimal",
                 "placeholder": "e.g. 2.00",
             }
         ),
@@ -33,10 +33,10 @@ class ConsumptionRecordForm(GasConsumptionForm):
         min_value=Decimal("0.01"),
         max_digits=5,
         decimal_places=2,
-        widget=forms.NumberInput(
+        widget=forms.TextInput(
             attrs={
                 "class": "form-control",
-                "step": "0.01",
+                "inputmode": "decimal",
                 "placeholder": "e.g. 2.00",
             }
         ),

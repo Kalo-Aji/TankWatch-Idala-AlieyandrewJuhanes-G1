@@ -1,21 +1,9 @@
 ﻿<!DOCTYPE html>
-<html lang="en" data-theme="light" data-bs-theme="light">
+<html lang="en" data-theme="dark" data-bs-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <script>
-    (() => {
-      let savedTheme = "light";
-      try {
-        savedTheme = localStorage.getItem("tankwatch-theme") || "light";
-      } catch (error) {
-        console.warn("Could not read the saved TankWatch theme.", error);
-      }
-      document.documentElement.dataset.theme = savedTheme === "dark" ? "dark" : "light";
-      document.documentElement.setAttribute("data-bs-theme", document.documentElement.dataset.theme);
-    })();
-  </script>
-  <title>{% block title %}TankWatch - Intelligent Fuel & LPG Gas Monitoring{% endblock %}</title>
+  <title>{% block title %}TankWatch{% endblock %}</title>
   <!-- Google Fonts: Inter -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -255,9 +243,6 @@
         </ul>
 
         <div class="d-flex align-items-center gap-2">
-          <button id="theme-toggle" class="btn btn-outline-secondary btn-sm rounded-pill px-3" type="button" aria-label="Switch to dark mode">
-            <i class="bi bi-moon-stars me-1" aria-hidden="true"></i><span>Dark mode</span>
-          </button>
           {% if user.is_authenticated %}
             <!-- Role Badge -->
             <span class="badge rounded-pill px-3 py-2 fw-semibold {% if user.is_administrator %}badge-fuel-admin{% elif user.is_operator %}badge-fuel-operator{% else %}badge-fuel-member{% endif %}">
@@ -343,29 +328,5 @@
 
   <!-- Bootstrap 5 JavaScript Bundle -->
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-  <script>
-    (() => {
-      const toggle = document.getElementById("theme-toggle");
-      if (!toggle) return;
-
-      const applyTheme = (theme) => {
-        document.documentElement.dataset.theme = theme;
-        document.documentElement.setAttribute("data-bs-theme", theme);
-        try {
-          localStorage.setItem("tankwatch-theme", theme);
-        } catch (error) {
-          console.warn("Could not save the selected TankWatch theme.", error);
-        }
-        const darkMode = theme === "dark";
-        toggle.setAttribute("aria-label", `Switch to ${darkMode ? "light" : "dark"} mode`);
-        toggle.innerHTML = `<i class="bi ${darkMode ? "bi-sun" : "bi-moon-stars"} me-1" aria-hidden="true"></i><span>${darkMode ? "Light" : "Dark"} mode</span>`;
-      };
-
-      applyTheme(document.documentElement.dataset.theme || "light");
-      toggle.addEventListener("click", () => {
-        applyTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
-      });
-    })();
-  </script>
 </body>
 </html>
