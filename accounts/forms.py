@@ -1,6 +1,7 @@
 from django import forms
 from django.contrib.auth.forms import AuthenticationForm, UserCreationForm
 from .models import CustomUser
+from dashboard.models import MemberTank
 
 
 def add_bootstrap_classes(form):
@@ -79,6 +80,16 @@ class ProfileUpdateForm(forms.ModelForm):
     last_name = forms.CharField(max_length=150, required=True, label="Last Name")
     email = forms.EmailField(required=True, label="Email Address")
     contact_number = forms.CharField(max_length=25, required=False, label="Contact Number")
+    tank_size = forms.ChoiceField(
+        choices=MemberTank.TankSize.choices,
+        required=True,
+        label="LPG Tank Size",
+    )
+    lpg_brand = forms.ChoiceField(
+        choices=MemberTank.LPGBrand.choices,
+        required=True,
+        label="LPG Brand",
+    )
 
     class Meta:
         model = CustomUser
@@ -86,6 +97,13 @@ class ProfileUpdateForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        if not self.instance.is_member():
+            self.fields["tank_size"].required = False
+            self.fields["lpg_brand"].required = False
+        tank = MemberTank.objects.filter(user=self.instance).first()
+        if tank:
+            self.fields["tank_size"].initial = tank.tank_size
+            self.fields["lpg_brand"].initial = tank.lpg_brand
         add_bootstrap_classes(self)
 
     def clean_email(self):
