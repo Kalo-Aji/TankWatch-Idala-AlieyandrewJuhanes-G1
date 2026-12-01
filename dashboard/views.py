@@ -1,7 +1,7 @@
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
-from django.shortcuts import redirect
-from django.urls import reverse
+from django.http import HttpResponseForbidden
+from django.shortcuts import redirect, render
 from django.views import View
 from django.views.generic import TemplateView
 from accounts.models import CustomUser
@@ -15,10 +15,12 @@ class DashboardDispatchView(LoginRequiredMixin, View):
         user = request.user
         if user.is_administrator():
             return redirect("admin_dashboard")
-        elif user.is_operator():
+        if user.is_operator():
             return redirect("operator_dashboard")
-        else:
+        if user.is_member():
             return redirect("member_dashboard")
+        messages.error(request, "Your account does not have a valid dashboard role.")
+        return HttpResponseForbidden("Access denied.")
 
 
 class RoleRequiredMixin(LoginRequiredMixin, UserPassesTestMixin):
@@ -96,3 +98,11 @@ class MemberDashboardView(RoleRequiredMixin, TemplateView):
         context["daily_usage"] = "42 kg LPG Consumed Today"
         context["supply_status"] = "Pressure Normal / Valve Open"
         return context
+
+
+def page_not_found(request, exception):
+    return render(request, "404.html", status=404)
+
+
+def server_error(request):
+    return render(request, "500.html", status=500)

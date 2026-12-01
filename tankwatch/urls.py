@@ -12,3 +12,6 @@ urlpatterns = [
     # Dashboards & Public root
     path("", include("dashboard.urls")),
 ]
+
+handler404 = "dashboard.views.page_not_found"
+handler500 = "dashboard.views.server_error"
