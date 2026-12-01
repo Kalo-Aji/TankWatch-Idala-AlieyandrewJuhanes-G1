@@ -1,10 +1,17 @@
+from decimal import Decimal
+
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
-from django.shortcuts import redirect
+from django.db import transaction
+from django.db.models import Sum
+from django.shortcuts import get_object_or_404, redirect
+from django.utils import timezone
 from django.urls import reverse
 from django.views import View
 from django.views.generic import TemplateView
 from accounts.models import CustomUser
+from dashboard.forms import GasConsumptionForm, LPGSupplyRequestForm
+from dashboard.models import ConsumptionRecord, LPGSupplyRequest, MemberTank
 
 
 class DashboardDispatchView(LoginRequiredMixin, View):
@@ -17,8 +24,13 @@ class DashboardDispatchView(LoginRequiredMixin, View):
             return redirect("admin_dashboard")
         elif user.is_operator():
             return redirect("operator_dashboard")
-        else:
+        elif user.is_member():
+            tank, _ = MemberTank.objects.get_or_create(user=user)
+            if not tank.setup_complete:
+                return redirect("profile")
             return redirect("member_dashboard")
+        messages.error(request, "Your account does not have a valid dashboard role.")
+        return redirect("login")
 
 
 class RoleRequiredMixin(LoginRequiredMixin, UserPassesTestMixin):
@@ -89,10 +101,139 @@ class MemberDashboardView(RoleRequiredMixin, TemplateView):
     template_name = "dashboard/member_dashboard.html"
     allowed_roles = [CustomUser.Role.MEMBER, CustomUser.Role.STUDENT]
 
+    def get(self, request, *args, **kwargs):
+        tank, _ = MemberTank.objects.get_or_create(user=request.user)
+        if not tank.setup_complete:
+            return redirect("profile")
+        return super().get(request, *args, **kwargs)
+
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
+        tank = kwargs.get("tank")
+        if tank is None:
+            tank, _ = MemberTank.objects.get_or_create(user=self.request.user)
+        consumption_form = kwargs.get("consumption_form")
+        if consumption_form is None:
+            consumption_form = GasConsumptionForm(
+                remaining_kg=tank.remaining_kg,
+            )
+        today = timezone.localdate()
+        daily_usage = (
+            ConsumptionRecord.objects.filter(
+                user=self.request.user,
+                created_at__date=today,
+            ).aggregate(total=Sum("amount_kg"))["total"]
+            or Decimal("0.00")
+        )
+        context["tank"] = tank
+        context["remaining_percent"] = tank.level_percent
+        context["daily_usage"] = daily_usage
+        context["consumption_form"] = consumption_form
+        context["consumption_records"] = ConsumptionRecord.objects.filter(
+            user=self.request.user
+        )[:10]
+        context["lpg_supply_requests"] = LPGSupplyRequest.objects.filter(
+            user=self.request.user
+        )[:5]
+        context["has_processing_supply_request"] = LPGSupplyRequest.objects.filter(
+            user=self.request.user,
+            status=LPGSupplyRequest.Status.PROCESSING,
+        ).exists()
+        context["supply_request_form"] = LPGSupplyRequestForm(
+            initial={
+                "tank_size": tank.tank_size,
+                "lpg_brand": tank.lpg_brand,
+            }
+        )
         context["role_title"] = "LPG Supply Monitor / Subscriber"
-        context["assigned_tank"] = "LPG-03 — Laundry Boiler Gas Tank"
-        context["daily_usage"] = "42 kg LPG Consumed Today"
-        context["supply_status"] = "Pressure Normal / Valve Open"
+        context["assigned_tank"] = (
+            f"{tank.get_lpg_brand_display()} {tank.get_tank_size_display()} LPG cylinder"
+        )
+        return context
+
+    def post(self, request, *args, **kwargs):
+        tank, _ = MemberTank.objects.get_or_create(user=request.user)
+        if not tank.setup_complete:
+            return redirect("profile")
+
+        with transaction.atomic():
+            tank = get_object_or_404(
+                MemberTank.objects.select_for_update(),
+                pk=tank.pk,
+                user=request.user,
+            )
+            form = GasConsumptionForm(
+                request.POST,
+                remaining_kg=tank.remaining_kg,
+            )
+            if form.is_valid():
+                amount = form.cleaned_data["amount_kg"]
+                tank.remaining_kg -= amount
+                tank.save(update_fields=["remaining_kg"])
+                ConsumptionRecord.objects.create(
+                    user=request.user,
+                    amount_kg=amount,
+                )
+                messages.success(
+                    request,
+                    f"{amount:.2f} kg of LPG consumption recorded.",
+                )
+                return redirect("member_dashboard")
+
+        messages.error(request, "Please enter a valid amount within your remaining tank balance.")
+        return self.render_to_response(
+            self.get_context_data(tank=tank, consumption_form=form)
+        )
+
+
+class LPGSupplyRequestView(RoleRequiredMixin, View):
+    allowed_roles = [CustomUser.Role.MEMBER, CustomUser.Role.STUDENT]
+
+    def post(self, request, *args, **kwargs):
+        tank, _ = MemberTank.objects.get_or_create(user=request.user)
+        form = LPGSupplyRequestForm(
+            request.POST,
+            initial={
+                "tank_size": tank.tank_size,
+                "lpg_brand": tank.lpg_brand,
+            },
+        )
+        if not form.is_valid():
+            messages.error(
+                request,
+                "Choose a request type, tank size, and LPG supplier / brand.",
+            )
+            return redirect("member_dashboard")
+
+        with transaction.atomic():
+            tank = get_object_or_404(
+                MemberTank.objects.select_for_update(),
+                pk=tank.pk,
+                user=request.user,
+            )
+            if not tank.setup_complete:
+                return redirect("profile")
+            if (
+                form.cleaned_data["request_type"]
+                == LPGSupplyRequest.RequestType.REPLACEMENT
+                and tank.level_percent > Decimal("15")
+            ):
+                messages.error(
+                    request,
+                    "Cylinder replacement requests are available when your tank is at 15% or lower.",
+                )
+                return redirect("member_dashboard")
+
+            supply_request = LPGSupplyRequest.objects.create(
+                user=request.user,
+                request_type=form.cleaned_data["request_type"],
+                tank_size=form.cleaned_data["tank_size"],
+                lpg_brand=form.cleaned_data["lpg_brand"],
+            )
+
+        messages.success(
+            request,
+            f"Your {supply_request.get_request_type_display().lower()} is now processing in TankWatch.",
+        )
+        return redirect("member_dashboard")
         return context

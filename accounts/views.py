@@ -1,6 +1,9 @@
+from decimal import Decimal
+
 from django.contrib import messages
 from django.contrib.auth import logout
 from django.contrib.auth.mixins import LoginRequiredMixin
+from django.db import transaction
 from django.contrib.auth.views import LoginView
 from django.shortcuts import redirect
 from django.urls import reverse_lazy
@@ -8,6 +11,7 @@ from django.views import View
 from django.views.generic.edit import CreateView, UpdateView
 from .forms import BootstrapAuthenticationForm, CustomUserCreationForm, ProfileUpdateForm
 from .models import CustomUser
+from dashboard.models import MemberTank
 
 
 class BootstrapLoginView(LoginView):
@@ -63,8 +67,42 @@ class ProfileUpdateView(LoginRequiredMixin, UpdateView):
         return self.request.user
 
     def form_valid(self, form):
-        messages.success(self.request, "Your profile details have been updated successfully.")
-        return super().form_valid(form)
+        redirect_to_dashboard = False
+        with transaction.atomic():
+            if self.request.user.is_member():
+                tank, _ = MemberTank.objects.get_or_create(user=self.request.user)
+                redirect_to_dashboard = not tank.setup_complete
+                capacity_by_size = {
+                    MemberTank.TankSize.SMALL: Decimal("7.00"),
+                    MemberTank.TankSize.MEDIUM: Decimal("22.00"),
+                    MemberTank.TankSize.LARGE: Decimal("50.00"),
+                }
+                new_size = form.cleaned_data["tank_size"]
+                new_capacity = capacity_by_size[new_size]
+                if not tank.setup_complete:
+                    tank.remaining_kg = new_capacity
+                else:
+                    tank.remaining_kg = (
+                        tank.remaining_kg / tank.capacity_kg * new_capacity
+                    )
+                tank.tank_size = new_size
+                tank.lpg_brand = form.cleaned_data["lpg_brand"]
+                tank.capacity_kg = new_capacity
+                tank.setup_complete = True
+                tank.save(
+                    update_fields=[
+                        "tank_size",
+                        "lpg_brand",
+                        "capacity_kg",
+                        "remaining_kg",
+                        "setup_complete",
+                    ]
+                )
+
+            response = super().form_valid(form)
+        if redirect_to_dashboard:
+            return redirect("member_dashboard")
+        return response
 
     def form_invalid(self, form):
         messages.error(self.request, "Failed to update profile. Please verify your input.")

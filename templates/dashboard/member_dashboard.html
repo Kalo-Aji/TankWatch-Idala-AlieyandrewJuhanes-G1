@@ -3,6 +3,49 @@
 {% block title %}LPG Gas Supply Monitor Portal | TankWatch{% endblock %}
 
 {% block content %}
+{% if remaining_percent <= 15 and not has_processing_supply_request %}
+<div id="low-lpg-alert" class="modal fade" tabindex="-1" aria-labelledby="low-lpg-alert-title" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-danger">
+      <div class="modal-header bg-danger text-white">
+        <h5 id="low-lpg-alert-title" class="modal-title">
+          <i class="bi bi-exclamation-triangle-fill me-2"></i>Low LPG Alert
+        </h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <p class="mb-1 fw-bold text-danger">Your tank is at {{ remaining_percent|floatformat:1 }}% or lower. Please arrange a refill or replacement.</p>
+        <p class="mb-0 text-secondary">
+          Remaining: <strong>{{ tank.remaining_kg|floatformat:2 }} kg</strong>
+          of {{ tank.capacity_kg|floatformat:2 }} kg.
+        </p>
+        <p class="text-secondary mt-3 mb-2">Select the size and LPG brand you want for this order. Your profile choices are selected by default.</p>
+        <form id="supply-request-form" method="post" action="{% url 'member_supply_request' %}">
+          {% csrf_token %}
+          <div class="mb-3">
+            <label class="form-label text-dark fw-semibold" for="{{ supply_request_form.tank_size.id_for_label }}">{{ supply_request_form.tank_size.label }}</label>
+            {{ supply_request_form.tank_size }}
+          </div>
+          <div class="mb-3">
+            <label class="form-label text-dark fw-semibold" for="{{ supply_request_form.lpg_brand.id_for_label }}">{{ supply_request_form.lpg_brand.label }}</label>
+            {{ supply_request_form.lpg_brand }}
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer d-flex flex-wrap">
+        <button class="btn btn-warning fw-bold text-dark" type="submit" form="supply-request-form" name="request_type" value="REFILL">
+          <i class="bi bi-truck me-1"></i>Request Refill
+        </button>
+        <button class="btn btn-outline-danger" type="submit" form="supply-request-form" name="request_type" value="REPLACEMENT">
+          <i class="bi bi-arrow-repeat me-1"></i>Request Replacement
+        </button>
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Acknowledge</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+
 <div class="row mb-4">
   <div class="col-12">
     <div class="card card-modern p-4" style="background: linear-gradient(135deg, #064e3b 0%, #0f172a 100%); border-left: 5px solid #10b981;">
@@ -12,7 +55,7 @@
             <i class="bi bi-fire me-1"></i>LPG GAS SUPPLY MONITOR ACCOUNT
           </span>
           <h1 class="h2 fw-bold mb-1 text-white">Hello, {{ user.first_name|default:user.username }}!</h1>
-          <p class="text-white-50 mb-0">Your LPG cylinder gas level, consumption tracking &amp; supply status</p>
+          <p class="text-white-50 mb-0">Your account-specific LPG tank simulation and supply requests</p>
         </div>
         <a class="btn btn-outline-light btn-sm px-3 fw-semibold" href="{% url 'profile' %}">
           <i class="bi bi-person-gear me-1"></i>Account Settings
@@ -28,19 +71,23 @@
     <div class="card card-modern p-4 h-100">
       <div class="d-flex justify-content-between align-items-center mb-3">
         <h5 class="fw-bold text-white mb-0"><i class="bi bi-fire text-warning me-2"></i>Your Connected LPG Gas Tank</h5>
-        <span class="badge bg-success bg-opacity-20 text-success border border-success">Supply Valve Open</span>
+        <span class="badge bg-secondary text-light">Simulated level — no sensor connected</span>
       </div>
 
       <div class="p-3 rounded-3 mb-3 border border-secondary border-opacity-25" style="background: rgba(0, 0, 0, 0.25);">
         <div class="row align-items-center">
           <div class="col-md-7">
             <h5 class="fw-bold text-white mb-1">{{ assigned_tank }}</h5>
-            <p class="text-secondary small mb-0">Your dedicated LPG gas source for cooking &amp; laundry use.</p>
+            <p class="text-secondary small mb-0">This LPG balance is simulated from consumption you record; it is not a live sensor reading.</p>
           </div>
           <div class="col-md-5 text-md-end mt-2 mt-md-0">
             <span class="text-secondary small d-block">Current Tank Level</span>
-            <span class="fs-3 fw-bold text-success font-monospace">86% Full</span>
+            <span class="fs-3 fw-bold font-monospace {% if remaining_percent <= 15 %}text-danger{% elif remaining_percent <= 40 %}text-warning{% else %}text-success{% endif %}">{{ remaining_percent|floatformat:1 }}% Full</span>
+            <span class="text-secondary small d-block">{{ tank.remaining_kg|floatformat:2 }} kg of {{ tank.capacity_kg|floatformat:2 }} kg</span>
           </div>
+        </div>
+        <div class="progress mt-3" role="progressbar" aria-label="Remaining LPG" aria-valuenow="{{ remaining_percent|floatformat:0 }}" aria-valuemin="0" aria-valuemax="100" style="height: 0.6rem;">
+          <div class="progress-bar {% if remaining_percent <= 15 %}bg-danger{% elif remaining_percent <= 40 %}bg-warning{% else %}bg-success{% endif %}" style="width: {{ remaining_percent|floatformat:1 }}%;"></div>
         </div>
       </div>
 
@@ -48,13 +95,13 @@
         <div class="col-sm-6">
           <div class="p-3 rounded-3 border border-secondary border-opacity-25 bg-dark">
             <span class="text-secondary small fw-bold text-uppercase d-block mb-1">Today's Gas Usage</span>
-            <span class="fs-5 fw-bold text-warning font-monospace">{{ daily_usage }}</span>
+            <span class="fs-5 fw-bold text-warning font-monospace">{{ daily_usage|floatformat:2 }} kg consumed today</span>
           </div>
         </div>
         <div class="col-sm-6">
           <div class="p-3 rounded-3 border border-secondary border-opacity-25 bg-dark">
             <span class="text-secondary small fw-bold text-uppercase d-block mb-1">Supply Status</span>
-            <span class="fs-5 fw-bold text-success">{{ supply_status }}</span>
+            <span class="fs-5 fw-bold text-success">{{ tank.get_lpg_brand_display }}</span>
           </div>
         </div>
       </div>
@@ -98,26 +145,98 @@
   </div>
 </div>
 
-<!-- Support / Report Issue Form -->
 <div class="row">
   <div class="col-12">
     <div class="card card-modern p-4">
-      <h5 class="fw-bold text-white mb-2"><i class="bi bi-flag-fill text-warning me-2"></i>Report Gas Supply Issue or Request Cylinder Refill</h5>
-      <p class="text-secondary small mb-3">Low gas pressure, empty cylinder, or need a refill scheduled? Send a request to the operations team.</p>
-      
-      <form onsubmit="event.preventDefault(); alert('Your gas supply request has been logged and forwarded to the Operations team.');">
-        <div class="row g-2">
-          <div class="col-md-9">
-            <input type="text" class="form-control" placeholder="Describe the issue (e.g. LPG-03 pressure dropped suddenly, need urgent refill)..." required>
-          </div>
-          <div class="col-md-3">
-            <button class="btn btn-warning w-100 fw-bold text-dark" type="submit">
-              <i class="bi bi-send-fill me-1"></i>Submit Request
-            </button>
-          </div>
+      <h5 class="fw-bold text-white mb-2"><i class="bi bi-speedometer2 text-warning me-2"></i>Record LPG Consumption</h5>
+      <p class="text-secondary small mb-3">Recording usage updates your simulated tank level and low-LPG alert.</p>
+      <form method="post" class="row g-2">
+        {% csrf_token %}
+        <div class="col-md-8">
+          <label class="form-label text-white" for="{{ consumption_form.amount_kg.id_for_label }}">{{ consumption_form.amount_kg.label }}</label>
+          {{ consumption_form.amount_kg }}
+          {% for error in consumption_form.amount_kg.errors %}
+            <div class="text-danger small mt-1">{{ error }}</div>
+          {% endfor %}
+          <div class="form-text text-secondary">Up to {{ tank.remaining_kg|floatformat:2 }} kg remaining.</div>
+        </div>
+        <div class="col-md-4 d-flex align-items-end">
+          <button class="btn btn-warning w-100 fw-bold text-dark" type="submit" {% if tank.remaining_kg <= 0 %}disabled{% endif %}>
+            <i class="bi bi-check-circle me-1"></i>Record Consumption
+          </button>
         </div>
       </form>
     </div>
   </div>
 </div>
+
+<div class="row mt-4">
+  <div class="col-12">
+    <div class="card card-modern p-4">
+      <h5 class="fw-bold text-white mb-2"><i class="bi bi-truck text-warning me-2"></i>Request an LPG Refill</h5>
+      <p class="text-secondary small mb-3">You can request a refill at any tank level. Select the size and LPG brand you want to order.</p>
+      <form id="anytime-refill-form" method="post" action="{% url 'member_supply_request' %}" class="row g-3 align-items-end">
+        {% csrf_token %}
+        <input type="hidden" name="request_type" value="REFILL">
+        <div class="col-md-5">
+          <label class="form-label text-white" for="anytime-refill-size">{{ supply_request_form.tank_size.label }}</label>
+          <select class="form-select" id="anytime-refill-size" name="tank_size" required>
+            {% for value, label in supply_request_form.tank_size.field.choices %}
+              <option value="{{ value }}" {% if value == tank.tank_size %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-5">
+          <label class="form-label text-white" for="anytime-refill-brand">{{ supply_request_form.lpg_brand.label }}</label>
+          <select class="form-select" id="anytime-refill-brand" name="lpg_brand" required>
+            {% for value, label in supply_request_form.lpg_brand.field.choices %}
+              <option value="{{ value }}" {% if value == tank.lpg_brand %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-2">
+          <button class="btn btn-warning w-100 fw-bold text-dark" type="submit">
+            <i class="bi bi-truck me-1"></i>Request Refill
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+{% if lpg_supply_requests %}
+<div class="row mt-4">
+  <div class="col-12">
+    <div class="card card-modern p-4">
+      <h5 class="fw-bold text-white mb-3"><i class="bi bi-receipt text-warning me-2"></i>Your Refill &amp; Replacement Requests</h5>
+      <ul class="list-group list-group-flush">
+        {% for supply_request in lpg_supply_requests %}
+        <li class="list-group-item bg-transparent text-light border-secondary border-opacity-25 d-flex justify-content-between">
+          <span>
+            {{ supply_request.get_request_type_display }}
+            {% if supply_request.tank_size and supply_request.lpg_brand %}
+              — {{ supply_request.get_tank_size_display }} {{ supply_request.get_lpg_brand_display }}
+            {% endif %}
+          </span>
+          <span class="text-end">
+            <span class="badge bg-info text-dark">{{ supply_request.get_status_display }}</span>
+            <span class="text-secondary d-block">{{ supply_request.created_at|date:"M d, Y - H:i" }}</span>
+          </span>
+        </li>
+        {% endfor %}
+      </ul>
+      <p class="text-secondary small mt-3 mb-0">Requests are marked as processing in TankWatch. This demo does not send them to a supplier or administrator.</p>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<script>
+  document.addEventListener("DOMContentLoaded", () => {
+    const alertElement = document.getElementById("low-lpg-alert");
+    if (alertElement && window.bootstrap) {
+      bootstrap.Modal.getOrCreateInstance(alertElement).show();
+    }
+  });
+</script>
 {% endblock %}
