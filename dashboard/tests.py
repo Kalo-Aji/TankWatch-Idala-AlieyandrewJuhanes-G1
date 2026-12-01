@@ -1,5 +1,6 @@
 from decimal import Decimal
 
+from django.db import IntegrityError, transaction
 from django.test import Client, TestCase
 from django.urls import reverse
 
@@ -26,6 +27,11 @@ class MemberSupplyRequestTests(TestCase):
             email="operator@example.com",
             password="Secure-Test-Password-2026!",
             role=CustomUser.Role.OPERATOR,
+        )
+        self.admin = CustomUser.objects.create_superuser(
+            username="admin",
+            email="admin@example.com",
+            password="Secure-Test-Password-2026!",
         )
         self.member_dashboard_url = reverse("member_dashboard")
         self.profile_url = reverse("profile")
@@ -177,7 +183,10 @@ class MemberSupplyRequestTests(TestCase):
 
         response = self.client.post(
             self.request_url,
-            self._supply_request_payload(LPGSupplyRequest.RequestType.REFILL),
+            self._supply_request_payload(
+                LPGSupplyRequest.RequestType.REFILL,
+                user_id=self.other_member.pk,
+            ),
         )
 
         self.assertRedirects(
@@ -194,6 +203,48 @@ class MemberSupplyRequestTests(TestCase):
         self.assertEqual(supply_request.tank_size, MemberTank.TankSize.SMALL)
         self.assertEqual(supply_request.lpg_brand, MemberTank.LPGBrand.PETRON_GASUL)
         self.assertEqual(supply_request.status, LPGSupplyRequest.Status.PROCESSING)
+
+    def test_supply_request_requires_a_completed_tank_setup(self):
+        response = self.client.post(
+            self.request_url,
+            self._supply_request_payload(LPGSupplyRequest.RequestType.REFILL),
+        )
+
+        self.assertRedirects(
+            response,
+            self.profile_url,
+            fetch_redirect_response=False,
+        )
+        self.assertFalse(MemberTank.objects.filter(user=self.member).exists())
+        self.assertFalse(LPGSupplyRequest.objects.exists())
+
+    def test_invalid_order_size_and_brand_are_rejected(self):
+        self._create_tank(remaining="2.00", capacity="14.20")
+
+        for invalid_selection in (
+            {"tank_size": "100"},
+            {"lpg_brand": "UNLISTED_SUPPLIER"},
+        ):
+            with self.subTest(invalid_selection=invalid_selection):
+                response = self.client.post(
+                    self.request_url,
+                    self._supply_request_payload(
+                        LPGSupplyRequest.RequestType.REFILL,
+                        **invalid_selection,
+                    ),
+                )
+                self.assertEqual(response.status_code, 302)
+                self.assertFalse(LPGSupplyRequest.objects.exists())
+
+    def test_database_rejects_invalid_order_choices(self):
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                LPGSupplyRequest.objects.create(
+                    user=self.member,
+                    request_type="FREE_GAS",
+                    tank_size="100",
+                    lpg_brand="UNLISTED_SUPPLIER",
+                )
 
     def test_processing_refill_suppresses_low_lpg_alert(self):
         self._create_tank(remaining="2.00", capacity="14.20")
@@ -226,6 +277,20 @@ class MemberSupplyRequestTests(TestCase):
 
     def test_member_can_submit_a_replacement_request_when_tank_is_low(self):
         self._create_tank(remaining="2.00", capacity="14.20")
+
+        response = self.client.post(
+            self.request_url,
+            self._supply_request_payload(LPGSupplyRequest.RequestType.REPLACEMENT),
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(
+            LPGSupplyRequest.objects.get().request_type,
+            LPGSupplyRequest.RequestType.REPLACEMENT,
+        )
+
+    def test_replacement_request_is_allowed_at_exactly_15_percent(self):
+        self._create_tank(remaining="2.13", capacity="14.20")
 
         response = self.client.post(
             self.request_url,
@@ -288,6 +353,20 @@ class MemberSupplyRequestTests(TestCase):
             self._supply_request_payload(LPGSupplyRequest.RequestType.REFILL),
         )
         self.assertEqual(operator_response.status_code, 302)
+        self.client.force_login(self.admin)
+        admin_response = self.client.post(
+            self.request_url,
+            self._supply_request_payload(LPGSupplyRequest.RequestType.REFILL),
+        )
+        self.assertEqual(admin_response.status_code, 302)
+        self.assertFalse(LPGSupplyRequest.objects.exists())
+
+    def test_supply_request_endpoint_rejects_get(self):
+        self._create_tank(remaining="2.00", capacity="14.20")
+
+        response = self.client.get(self.request_url)
+
+        self.assertEqual(response.status_code, 405)
         self.assertFalse(LPGSupplyRequest.objects.exists())
 
     def test_member_dashboard_shows_only_own_supply_requests(self):

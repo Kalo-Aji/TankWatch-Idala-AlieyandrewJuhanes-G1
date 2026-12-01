@@ -189,8 +189,15 @@ class MemberDashboardView(RoleRequiredMixin, TemplateView):
 class LPGSupplyRequestView(RoleRequiredMixin, View):
     allowed_roles = [CustomUser.Role.MEMBER, CustomUser.Role.STUDENT]
 
+    def test_func(self):
+        user = self.request.user
+        return user.is_authenticated and user.role in self.allowed_roles
+
     def post(self, request, *args, **kwargs):
-        tank, _ = MemberTank.objects.get_or_create(user=request.user)
+        tank = MemberTank.objects.filter(user=request.user).first()
+        if tank is None or not tank.setup_complete:
+            return redirect("profile")
+
         form = LPGSupplyRequestForm(
             request.POST,
             initial={
@@ -236,4 +243,3 @@ class LPGSupplyRequestView(RoleRequiredMixin, View):
             f"Your {supply_request.get_request_type_display().lower()} is now processing in TankWatch.",
         )
         return redirect("member_dashboard")
-        return context

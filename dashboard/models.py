@@ -129,6 +129,26 @@ class LPGSupplyRequest(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(request_type__in=["REFILL", "REPLACEMENT"])
+                    & models.Q(tank_size__in=["", "5-7", "22", "50"])
+                    & models.Q(
+                        lpg_brand__in=[
+                            "",
+                            "PETRON_GASUL",
+                            "SOLANE",
+                            "PRYCE_GAS",
+                            "PHOENIX_SUPER_LPG",
+                            "REGASCO",
+                        ]
+                    )
+                    & models.Q(status__in=["PROCESSING"])
+                ),
+                name="lpg_request_valid_choices",
+            ),
+        ]
 
     def __str__(self):
         return (
