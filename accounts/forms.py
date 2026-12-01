@@ -82,9 +82,23 @@ class ProfileUpdateForm(forms.ModelForm):
     MAX_PROFILE_ATTEMPTS = 5
     LOCKOUT_SECONDS = 15 * 60
 
-    first_name = forms.CharField(max_length=150, required=True, label="First Name")
-    last_name = forms.CharField(max_length=150, required=True, label="Last Name")
-    email = forms.EmailField(required=True, label="Email Address")
+    first_name = forms.CharField(
+        max_length=150,
+        required=True,
+        label="First Name",
+        error_messages={"required": "First name is required."},
+    )
+    last_name = forms.CharField(
+        max_length=150,
+        required=True,
+        label="Last Name",
+        error_messages={"required": "Last name is required."},
+    )
+    email = forms.EmailField(
+        required=True,
+        label="Email Address",
+        error_messages={"required": "Email is required."},
+    )
     contact_number = forms.CharField(max_length=25, required=False, label="Contact Number")
 
     class Meta:

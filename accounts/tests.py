@@ -45,6 +45,20 @@ class ProfileHardeningTests(TestCase):
             fetch_redirect_response=False,
         )
 
+    def test_profile_post_requires_authentication(self):
+        response = self.client.post(
+            self.profile_url,
+            self._valid_payload(first_name="Unauthenticated"),
+        )
+
+        self.assertRedirects(
+            response,
+            f"{self.login_url}?next={self.profile_url}",
+            fetch_redirect_response=False,
+        )
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.first_name, "Jane")
+
     def test_profile_rejects_mass_assignment_of_privileged_fields(self):
         self.client.force_login(self.user)
         response = self.client.post(
@@ -65,6 +79,18 @@ class ProfileHardeningTests(TestCase):
         self.assertFalse(self.user.is_staff)
         self.assertFalse(self.user.is_superuser)
         self.assertTrue(self.user.is_active)
+
+    def test_profile_does_not_allow_targeting_another_users_id(self):
+        self.client.force_login(self.user)
+
+        response = self.client.post(
+            f"{self.profile_url}{self.other_user.pk}/",
+            self._valid_payload(email="changed@example.com"),
+        )
+
+        self.assertEqual(response.status_code, 404)
+        self.other_user.refresh_from_db()
+        self.assertEqual(self.other_user.email, "other@example.com")
 
     def test_profile_rejects_duplicate_email_case_insensitive(self):
         self.client.force_login(self.user)
@@ -98,6 +124,39 @@ class ProfileHardeningTests(TestCase):
         self.assertContains(response, "Too many profile update attempts.")
         self.user.refresh_from_db()
         self.assertEqual(self.user.first_name, "Jane")
+
+    def test_successful_profile_updates_do_not_consume_failure_limit(self):
+        self.client.force_login(self.user)
+
+        for attempt in range(6):
+            response = self.client.post(
+                self.profile_url,
+                self._valid_payload(first_name=f"Updated{attempt}"),
+            )
+            self.assertRedirects(response, self.profile_url)
+
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.first_name, "Updated5")
+
+    def test_profile_rejects_blank_names_and_normalizes_contact_number(self):
+        self.client.force_login(self.user)
+        response = self.client.post(
+            self.profile_url,
+            self._valid_payload(first_name="   ", contact_number="  +15550002222  "),
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "First name is required.")
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.first_name, "Jane")
+
+        response = self.client.post(
+            self.profile_url,
+            self._valid_payload(contact_number="  +15550002222  "),
+        )
+        self.assertRedirects(response, self.profile_url)
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.contact_number, "+15550002222")
 
     def test_profile_requires_csrf_token(self):
         client = Client(enforce_csrf_checks=True)

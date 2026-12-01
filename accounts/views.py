@@ -77,9 +77,15 @@ class ProfileUpdateView(LoginRequiredMixin, UpdateView):
                 cache.add(key, 1, timeout=form.LOCKOUT_SECONDS)
 
     def form_valid(self, form):
-        self._record_profile_attempt(form)
-        messages.success(self.request, "Your profile details have been updated successfully.")
-        return super().form_valid(form)
+        response = super().form_valid(form)
+        key = getattr(form, "attempt_cache_key", None)
+        if key:
+            cache.delete(key)
+        messages.success(
+            self.request,
+            "Your profile details have been updated successfully.",
+        )
+        return response
 
     def form_invalid(self, form):
         is_throttled = any(
