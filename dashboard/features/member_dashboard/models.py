@@ -6,11 +6,36 @@ from django.db import models
 
 
 class MemberTank(models.Model):
+    class TankSize(models.TextChoices):
+        SMALL = "5-7", "5kg - 7kg"
+        MEDIUM = "22", "22kg"
+        LARGE = "50", "50kg"
+
+    class LPGBrand(models.TextChoices):
+        PETRON_GASUL = "PETRON_GASUL", "Petron Gasul"
+        SOLANE = "SOLANE", "Solane"
+        PRYCE_GAS = "PRYCE_GAS", "Pryce Gas"
+        PHOENIX_SUPER_LPG = "PHOENIX_SUPER_LPG", "Phoenix Super LPG"
+        REGASCO = "REGASCO", "Regasco"
+
     user = models.OneToOneField(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
         related_name="member_tank",
     )
+    tank_size = models.CharField(
+        max_length=3,
+        choices=TankSize.choices,
+        blank=True,
+        default="",
+    )
+    lpg_brand = models.CharField(
+        max_length=20,
+        choices=LPGBrand.choices,
+        blank=True,
+        default="",
+    )
+    setup_complete = models.BooleanField(default=False)
     capacity_kg = models.DecimalField(
         max_digits=5,
         decimal_places=2,
