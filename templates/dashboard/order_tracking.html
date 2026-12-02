@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+
+{% block title %}LPG Order Tracking | TankWatch{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+  <div class="col-12">
+    <div class="card card-modern p-4">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+          <h1 class="h3 fw-bold text-white mb-1">LPG Order Tracking</h1>
+          <p class="text-secondary mb-0">Review member requests and update preparation status and confirmed delivery time.</p>
+        </div>
+        <a class="btn btn-outline-light" href="{% url 'dashboard_dispatch' %}">Back to dashboard</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3">
+  {% for row in order_rows %}
+    <div class="col-12">
+      <div class="card card-modern p-4">
+        <div class="d-flex flex-wrap justify-content-between gap-3 mb-3">
+          <div>
+            <h2 class="h5 fw-bold text-white mb-1">
+              Order #{{ row.order.pk }} — {{ row.order.get_request_type_display }} —
+              {{ row.order.get_tank_size_display }} {{ row.order.get_lpg_brand_display }}
+            </h2>
+            <div class="text-secondary small">
+              Customer: {{ row.order.user.get_full_name|default:row.order.user.username }}
+              (@{{ row.order.user.username }})
+            </div>
+            <div class="text-secondary small">Email: {{ row.order.user.email|default:"Not provided" }}</div>
+          </div>
+          <span class="badge {% if row.order.status == 'READY_TO_GO' %}bg-success{% else %}bg-warning text-dark{% endif %} align-self-start">
+            {{ row.order.get_status_display }}
+          </span>
+        </div>
+
+        <div class="small text-secondary mb-3">
+          Preferred delivery:
+          {% if row.order.preferred_delivery_at %}
+            {{ row.order.preferred_delivery_at|date:"D, M d, Y - g:i A" }}
+          {% else %}
+            Not provided
+          {% endif %}
+          <span class="mx-2">|</span>
+          Order placed {{ row.order.created_at|date:"M d, Y - H:i" }}
+          <span class="mx-2">|</span>
+          Estimated total:
+          {% if row.order.estimated_total %}
+            <strong class="text-warning">PHP {{ row.order.estimated_total|floatformat:2 }}</strong>
+          {% else %}
+            Not recorded
+          {% endif %}
+        </div>
+
+        <form method="post" action="{% url 'order_tracking_update' row.order.pk %}" class="row g-3 align-items-end">
+          {% csrf_token %}
+          <div class="col-md-4">
+            <label class="form-label text-white" for="{{ row.form.status.id_for_label }}">Order status</label>
+            {{ row.form.status }}
+          </div>
+          <div class="col-md-5">
+            <label class="form-label text-white" for="{{ row.form.delivery_at.id_for_label }}">{{ row.form.delivery_at.label }}</label>
+            {{ row.form.delivery_at }}
+          </div>
+          <div class="col-md-3">
+            <button type="submit" class="btn btn-warning fw-bold text-dark w-100">Save tracking update</button>
+          </div>
+        </form>
+        {% if row.order.delivery_at %}
+          <div class="text-secondary small mt-3">
+            Current confirmed delivery: {{ row.order.delivery_at|date:"D, M d, Y - g:i A" }}
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  {% empty %}
+    <div class="col-12">
+      <div class="card card-modern p-4 text-secondary">No LPG orders have been placed yet.</div>
+    </div>
+  {% endfor %}
+</div>
+{% endblock %}
