@@ -15,9 +15,11 @@ from accounts.models import CustomUser
 from dashboard.features.member_dashboard.forms import (
     ConsumptionRecordForm,
     GasConsumptionForm,
+    LPGSupplyRequestForm,
 )
 from dashboard.features.member_dashboard.models import (
     ConsumptionRecord,
+    LPGSupplyRequest,
     MemberTank,
 )
 from dashboard.features.shared.access import RoleRequiredMixin
@@ -51,6 +53,19 @@ class MemberDashboardView(RoleRequiredMixin, TemplateView):
             user=self.request.user
         )
         context["consumption_form"] = consumption_form
+        context["lpg_supply_requests"] = LPGSupplyRequest.objects.filter(
+            user=self.request.user
+        )[:5]
+        context["has_processing_supply_request"] = LPGSupplyRequest.objects.filter(
+            user=self.request.user,
+            status=LPGSupplyRequest.Status.PROCESSING,
+        ).exists()
+        context["supply_request_form"] = LPGSupplyRequestForm(
+            initial={
+                "tank_size": tank.tank_size,
+                "lpg_brand": tank.lpg_brand,
+            }
+        )
         context["role_title"] = "LPG Supply Monitor / Subscriber"
         context["assigned_tank"] = f"{tank.capacity_kg:.2f} kg LPG Cylinder"
         return context
@@ -165,6 +180,61 @@ class ConsumptionRecordDeleteView(RoleRequiredMixin, View):
             record.delete()
 
         messages.success(request, "Consumption record deleted and tank balance restored.")
+        return redirect("member_dashboard")
+
+
+class LPGSupplyRequestView(RoleRequiredMixin, View):
+    allowed_roles = [CustomUser.Role.MEMBER, CustomUser.Role.STUDENT]
+
+    def post(self, request, *args, **kwargs):
+        tank = MemberTank.objects.filter(user=request.user).first()
+        if tank is None or not tank.setup_complete:
+            return redirect("profile")
+
+        form = LPGSupplyRequestForm(
+            request.POST,
+            initial={
+                "tank_size": tank.tank_size,
+                "lpg_brand": tank.lpg_brand,
+            },
+        )
+        if not form.is_valid():
+            messages.error(
+                request,
+                "Choose a request type, tank size, and LPG supplier / brand.",
+            )
+            return redirect("member_dashboard")
+
+        with transaction.atomic():
+            tank = get_object_or_404(
+                MemberTank.objects.select_for_update(),
+                pk=tank.pk,
+                user=request.user,
+            )
+            if not tank.setup_complete:
+                return redirect("profile")
+            if (
+                form.cleaned_data["request_type"]
+                == LPGSupplyRequest.RequestType.REPLACEMENT
+                and tank.level_percent > Decimal("15")
+            ):
+                messages.error(
+                    request,
+                    "Cylinder replacement requests are available when your tank is at 15% or lower.",
+                )
+                return redirect("member_dashboard")
+
+            supply_request = LPGSupplyRequest.objects.create(
+                user=request.user,
+                request_type=form.cleaned_data["request_type"],
+                tank_size=form.cleaned_data["tank_size"],
+                lpg_brand=form.cleaned_data["lpg_brand"],
+            )
+
+        messages.success(
+            request,
+            f"Your {supply_request.get_request_type_display().lower()} is now processing in TankWatch.",
+        )
         return redirect("member_dashboard")
 
 

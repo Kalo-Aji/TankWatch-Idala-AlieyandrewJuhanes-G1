@@ -3,11 +3,17 @@ from django.urls import path
 from dashboard.features.member_dashboard.views import (
     ConsumptionRecordDeleteView,
     ConsumptionRecordUpdateView,
+    LPGSupplyRequestView,
     MemberDashboardView,
     MemberTankStatusView,
 )
 
 urlpatterns = [
+    path(
+        "dashboard/member/supply-request/",
+        LPGSupplyRequestView.as_view(),
+        name="member_supply_request",
+    ),
     path(
         "dashboard/member/tank-status/",
         MemberTankStatusView.as_view(),

@@ -3,6 +3,8 @@ from decimal import Decimal
 from django import forms
 from django.core.validators import MaxValueValidator
 
+from dashboard.features.member_dashboard.models import LPGSupplyRequest, MemberTank
+
 
 class GasConsumptionForm(forms.Form):
     amount_kg = forms.DecimalField(
@@ -40,4 +42,21 @@ class ConsumptionRecordForm(GasConsumptionForm):
                 "placeholder": "e.g. 2.00",
             }
         ),
+    )
+
+
+class LPGSupplyRequestForm(forms.Form):
+    request_type = forms.ChoiceField(
+        choices=LPGSupplyRequest.RequestType.choices,
+        widget=forms.HiddenInput(),
+    )
+    tank_size = forms.ChoiceField(
+        label="Tank size to order",
+        choices=MemberTank.TankSize.choices,
+        widget=forms.Select(attrs={"class": "form-select"}),
+    )
+    lpg_brand = forms.ChoiceField(
+        label="Supplier / LPG brand",
+        choices=MemberTank.LPGBrand.choices,
+        widget=forms.Select(attrs={"class": "form-select"}),
     )
