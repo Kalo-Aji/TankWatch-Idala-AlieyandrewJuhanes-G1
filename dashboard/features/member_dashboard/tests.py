@@ -240,9 +240,10 @@ class MemberConsumptionTests(TestCase):
     def test_dashboard_contains_live_simulation_polling(self):
         response = self.client.get(self.url)
 
-        self.assertContains(response, 'data-theme="light"')
-        self.assertContains(response, 'id="theme-toggle"')
-        self.assertContains(response, "Dark mode")
+        self.assertContains(response, 'data-theme="dark"')
+        self.assertContains(response, 'data-bs-theme="dark"')
+        self.assertNotContains(response, 'id="theme-toggle"')
+        self.assertNotContains(response, "Light mode")
         self.assertContains(response, "LPG SIMULATION")
         self.assertContains(response, "setInterval(refreshSimulation, 5000)")
         self.assertContains(response, reverse("member_tank_status"))
@@ -263,6 +264,27 @@ class MemberConsumptionTests(TestCase):
         self.assertContains(response, "15.0% Full")
         self.assertContains(response, "text-danger")
         self.assertContains(response, "bg-danger")
+
+    def test_low_lpg_alert_is_rendered_at_15_percent_or_less(self):
+        tank, _ = MemberTank.objects.get_or_create(user=self.user)
+        tank.remaining_kg = Decimal("2.13")
+        tank.save(update_fields=["remaining_kg"])
+
+        response = self.client.get(self.url)
+
+        self.assertContains(response, 'id="low-lpg-alert"')
+        self.assertContains(response, "Low LPG Alert")
+        self.assertContains(response, "Your LPG level is 15% or lower.")
+        self.assertContains(response, "Acknowledge Alert")
+
+    def test_low_lpg_alert_is_not_rendered_above_15_percent(self):
+        tank, _ = MemberTank.objects.get_or_create(user=self.user)
+        tank.remaining_kg = Decimal("2.20")
+        tank.save(update_fields=["remaining_kg"])
+
+        response = self.client.get(self.url)
+
+        self.assertNotContains(response, 'id="low-lpg-alert"')
 
     def test_tank_level_is_yellow_between_15_and_40_percent(self):
         tank, _ = MemberTank.objects.get_or_create(user=self.user)

@@ -2,6 +2,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from accounts.models import CustomUser
+from dashboard.features.member_dashboard.models import MemberTank
 
 
 class ProfileFeatureTests(TestCase):
@@ -23,10 +24,32 @@ class ProfileFeatureTests(TestCase):
                 "last_name": "Member",
                 "email": "updated@example.com",
                 "contact_number": "123456789",
+                "tank_size": MemberTank.TankSize.SMALL,
+                "lpg_brand": MemberTank.LPGBrand.PETRON_GASUL,
             },
         )
 
-        self.assertRedirects(response, reverse("profile"))
+        self.assertRedirects(response, reverse("member_dashboard"))
         self.user.refresh_from_db()
         self.assertEqual(self.user.first_name, "Updated")
         self.assertEqual(self.user.email, "updated@example.com")
+
+    def test_member_can_save_lpg_tank_setup_and_change_it(self):
+        response = self.client.post(
+            reverse("profile"),
+            {
+                "first_name": "Test",
+                "last_name": "Member",
+                "email": "member@example.com",
+                "contact_number": "",
+                "tank_size": MemberTank.TankSize.MEDIUM,
+                "lpg_brand": MemberTank.LPGBrand.SOLANE,
+            },
+        )
+
+        self.assertRedirects(response, reverse("member_dashboard"))
+        tank = MemberTank.objects.get(user=self.user)
+        self.assertTrue(tank.setup_complete)
+        self.assertEqual(tank.tank_size, MemberTank.TankSize.MEDIUM)
+        self.assertEqual(tank.lpg_brand, MemberTank.LPGBrand.SOLANE)
+        self.assertEqual(tank.capacity_kg, 22)

@@ -1,10 +1,12 @@
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
+from decimal import Decimal
 from django.urls import reverse_lazy
 from django.views.generic.edit import UpdateView
 
 from accounts.features.profile.forms import ProfileUpdateForm
 from accounts.models import CustomUser
+from dashboard.features.member_dashboard.models import MemberTank
 
 
 class ProfileUpdateView(LoginRequiredMixin, UpdateView):
@@ -17,11 +19,45 @@ class ProfileUpdateView(LoginRequiredMixin, UpdateView):
         return self.request.user
 
     def form_valid(self, form):
+        redirect_to_dashboard = False
+        if self.request.user.is_member():
+            tank, _ = MemberTank.objects.get_or_create(user=self.request.user)
+            redirect_to_dashboard = not tank.setup_complete
+            old_size = tank.tank_size
+            new_size = form.cleaned_data["tank_size"]
+            capacity_by_size = {
+                MemberTank.TankSize.SMALL: Decimal("7.00"),
+                MemberTank.TankSize.MEDIUM: Decimal("22.00"),
+                MemberTank.TankSize.LARGE: Decimal("50.00"),
+            }
+            new_capacity = capacity_by_size[new_size]
+            if old_size != new_size:
+                tank.remaining_kg = new_capacity
+                tank.capacity_kg = new_capacity
+            else:
+                tank.capacity_kg = new_capacity
+                tank.remaining_kg = min(tank.remaining_kg, new_capacity)
+            tank.tank_size = new_size
+            tank.lpg_brand = form.cleaned_data["lpg_brand"]
+            tank.setup_complete = True
+            tank.save(
+                update_fields=[
+                    "tank_size",
+                    "lpg_brand",
+                    "capacity_kg",
+                    "remaining_kg",
+                    "setup_complete",
+                ]
+            )
         messages.success(
             self.request,
             "Your profile details have been updated successfully.",
         )
-        return super().form_valid(form)
+        response = super().form_valid(form)
+        if redirect_to_dashboard:
+            from django.shortcuts import redirect
+            return redirect("member_dashboard")
+        return response
 
     def form_invalid(self, form):
         messages.error(

@@ -28,9 +28,10 @@ class AdminConsoleFeatureTests(TestCase):
             with self.subTest(url=url):
                 response = self.client.get(url)
                 self.assertEqual(response.status_code, 200)
-                self.assertContains(response, 'data-theme="light"')
-                self.assertContains(response, 'id="theme-toggle"')
-                self.assertContains(response, "Dark mode")
+                self.assertContains(response, 'data-theme="dark"')
+                self.assertContains(response, 'data-bs-theme="dark"')
+                self.assertNotContains(response, 'id="theme-toggle"')
+                self.assertNotContains(response, "Light mode")
 
     def test_lpg_simulation_shows_each_members_account_level(self):
         member = CustomUser.objects.create_user(
