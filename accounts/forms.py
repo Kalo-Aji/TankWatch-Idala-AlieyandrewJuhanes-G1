@@ -44,14 +44,10 @@ class CustomUserCreationForm(UserCreationForm):
         widget=forms.TextInput(attrs={"placeholder": "e.g. +1 555 123 4567"})
     )
     role = forms.ChoiceField(
-        choices=[
-            (CustomUser.Role.MEMBER, "Client / Member"),
-            (CustomUser.Role.OPERATOR, "Tank Operator / Staff"),
-            (CustomUser.Role.ADMIN, "System Administrator"),
-        ],
+        choices=[(CustomUser.Role.MEMBER, "Client / Member")],
         initial=CustomUser.Role.MEMBER,
         label="Account Role",
-        help_text="Select your role to access the corresponding dashboard."
+        help_text="New public accounts are registered as members."
     )
 
     class Meta(UserCreationForm.Meta):
@@ -65,8 +61,15 @@ class CustomUserCreationForm(UserCreationForm):
             "role",
         )
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, allow_staff_roles=False, **kwargs):
         super().__init__(*args, **kwargs)
+        if allow_staff_roles:
+            self.fields["role"].choices = [
+                (CustomUser.Role.MEMBER, "Client / Member"),
+                (CustomUser.Role.STUDENT, "Student / Member"),
+                (CustomUser.Role.OPERATOR, "Tank Operator / Staff"),
+                (CustomUser.Role.ADMIN, "System Administrator"),
+            ]
         add_bootstrap_classes(self)
 
     def clean_username(self):
@@ -261,4 +264,19 @@ class AdminUserEditForm(forms.ModelForm):
         if CustomUser.objects.exclude(pk=self.instance.pk).filter(email__iexact=email).exists():
             raise forms.ValidationError("This email address is already in use by another account.")
         return email
+
+    def clean_first_name(self):
+        first_name = self.cleaned_data.get("first_name", "").strip()
+        if not first_name:
+            raise forms.ValidationError("First name is required.")
+        return first_name
+
+    def clean_last_name(self):
+        last_name = self.cleaned_data.get("last_name", "").strip()
+        if not last_name:
+            raise forms.ValidationError("Last name is required.")
+        return last_name
+
+    def clean_contact_number(self):
+        return self.cleaned_data.get("contact_number", "").strip()
 
