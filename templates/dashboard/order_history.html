@@ -30,7 +30,7 @@
               {{ order.get_tank_size_display }} {{ order.get_lpg_brand_display }}
             </div>
           </div>
-          <span class="badge {% if order.status == 'READY_TO_GO' %}bg-success{% else %}bg-warning text-dark{% endif %}">
+          <span class="badge {% if order.status == 'READY_TO_GO' or order.status == 'DELIVERED' %}bg-success{% else %}bg-warning text-dark{% endif %}">
             {{ order.get_status_display }}
           </span>
         </div>
@@ -56,6 +56,12 @@
               {% endif %}
             </div>
           </div>
+          {% if order.delivered_at %}
+            <div class="col-md-6">
+              <div class="text-secondary small">Delivered</div>
+              <div class="text-white">{{ order.delivered_at|date:"D, M d, Y - g:i A" }}</div>
+            </div>
+          {% endif %}
           <div class="col-md-6">
             <div class="text-secondary small">Estimated total</div>
             <div class="text-warning fw-semibold">

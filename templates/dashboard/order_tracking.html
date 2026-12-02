@@ -33,7 +33,7 @@
             </div>
             <div class="text-secondary small">Email: {{ row.order.user.email|default:"Not provided" }}</div>
           </div>
-          <span class="badge {% if row.order.status == 'READY_TO_GO' %}bg-success{% else %}bg-warning text-dark{% endif %} align-self-start">
+          <span class="badge {% if row.order.status == 'READY_TO_GO' or row.order.status == 'DELIVERED' %}bg-success{% else %}bg-warning text-dark{% endif %} align-self-start">
             {{ row.order.get_status_display }}
           </span>
         </div>
@@ -58,13 +58,22 @@
 
         <form method="post" action="{% url 'order_tracking_update' row.order.pk %}" class="row g-3 align-items-end">
           {% csrf_token %}
-          <div class="col-md-4">
+          <div class="col-md-3">
             <label class="form-label text-white" for="{{ row.form.status.id_for_label }}">Order status</label>
             {{ row.form.status }}
           </div>
-          <div class="col-md-5">
+          <div class="col-md-3">
+          <div class="col-md-3">
+            <label class="form-label text-white" for="{{ row.form.status.id_for_label }}">Order status</label>
+            {{ row.form.status }}
+          </div>
+          <div class="col-md-3">
             <label class="form-label text-white" for="{{ row.form.delivery_at.id_for_label }}">{{ row.form.delivery_at.label }}</label>
             {{ row.form.delivery_at }}
+          </div>
+          <div class="col-md-3">
+            <label class="form-label text-white" for="{{ row.form.delivered_at.id_for_label }}">{{ row.form.delivered_at.label }}</label>
+            {{ row.form.delivered_at }}
           </div>
           <div class="col-md-3">
             <button type="submit" class="btn btn-warning fw-bold text-dark w-100">Save tracking update</button>
@@ -73,6 +82,11 @@
         {% if row.order.delivery_at %}
           <div class="text-secondary small mt-3">
             Current confirmed delivery: {{ row.order.delivery_at|date:"D, M d, Y - g:i A" }}
+          </div>
+        {% endif %}
+        {% if row.order.delivered_at %}
+          <div class="text-secondary small mt-1">
+            Actual delivery: {{ row.order.delivered_at|date:"D, M d, Y - g:i A" }}
           </div>
         {% endif %}
       </div>
