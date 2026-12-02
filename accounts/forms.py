@@ -5,6 +5,7 @@ from django.contrib.auth.forms import AuthenticationForm, UserCreationForm
 from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from .models import CustomUser
+from dashboard.models import MemberTank
 
 
 def add_bootstrap_classes(form):
@@ -154,6 +155,16 @@ class ProfileUpdateForm(forms.ModelForm):
         error_messages={"required": "Email is required."},
     )
     contact_number = forms.CharField(max_length=25, required=False, label="Contact Number")
+    tank_size = forms.ChoiceField(
+        choices=MemberTank.TankSize.choices,
+        required=True,
+        label="LPG Tank Size",
+    )
+    lpg_brand = forms.ChoiceField(
+        choices=MemberTank.LPGBrand.choices,
+        required=True,
+        label="LPG Brand",
+    )
 
     class Meta:
         model = CustomUser
@@ -162,6 +173,13 @@ class ProfileUpdateForm(forms.ModelForm):
     def __init__(self, *args, request=None, **kwargs):
         self.request = request
         super().__init__(*args, **kwargs)
+        if not self.instance.is_member():
+            self.fields["tank_size"].required = False
+            self.fields["lpg_brand"].required = False
+        tank = MemberTank.objects.filter(user=self.instance).first()
+        if tank:
+            self.fields["tank_size"].initial = tank.tank_size
+            self.fields["lpg_brand"].initial = tank.lpg_brand
         add_bootstrap_classes(self)
 
     def _attempt_cache_key(self):
