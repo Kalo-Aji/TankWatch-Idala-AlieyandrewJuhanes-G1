@@ -10,14 +10,14 @@
       <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
         <div>
           <span class="badge bg-info text-dark px-3 py-1 rounded-pill mb-2 fw-bold">
-            <i class="bi bi-broadcast me-1"></i>LPG TANK MONITORING &amp; GAS PRESSURE CONSOLE
+            <i class="bi bi-broadcast me-1"></i>SIMULATED LPG TANK MONITORING CONSOLE
           </span>
           <h1 class="h2 fw-bold mb-1 text-white">Operator: {{ user.first_name|default:user.username }}</h1>
           <p class="text-white-50 mb-0">LPG Cylinder Banks, Bulk Tanks, Manifold Pressure &amp; Safety Sensor Telemetry</p>
         </div>
         <div class="d-flex align-items-center gap-2">
           <span class="badge bg-success bg-opacity-20 text-success border border-success p-2 d-flex align-items-center">
-            <i class="bi bi-broadcast-pin me-2 fs-6"></i>Pressure Sensors Online (4/4 Live)
+            <i class="bi bi-broadcast-pin me-2 fs-6"></i>            Demonstration Data — No Sensors Connected
           </span>
         </div>
       </div>
@@ -32,8 +32,8 @@
       <div class="d-flex align-items-center justify-content-between">
         <div>
           <span class="text-secondary small text-uppercase fw-bold">Active Gas Lines</span>
-          <h3 class="fw-bold text-white mb-0">{{ pumps_active }} / 6 Active</h3>
-          <small class="text-success"><i class="bi bi-check-circle-fill me-1"></i>Manifold Valves Normal</small>
+          <h3 class="fw-bold text-white mb-0">{{ pumps_active }} / 6 (Sample)</h3>
+          <small class="text-secondary"><i class="bi bi-info-circle me-1"></i>Not connected to gas lines</small>
         </div>
         <div class="p-3 bg-success bg-opacity-10 text-success rounded-circle">
           <i class="bi bi-fire fs-3"></i>
@@ -62,8 +62,8 @@
       <div class="d-flex align-items-center justify-content-between">
         <div>
           <span class="text-secondary small text-uppercase fw-bold">Gas Leak Detection</span>
-          <h3 class="fw-bold text-info mb-0">Safe — No Leak</h3>
-          <small class="text-info"><i class="bi bi-shield-check me-1"></i>Zero LPG Vapor Detected</small>
+          <h3 class="fw-bold text-info mb-0">Sensor Not Connected</h3>
+          <small class="text-secondary"><i class="bi bi-info-circle me-1"></i>No leak readings available</small>
         </div>
         <div class="p-3 bg-info bg-opacity-10 text-info rounded-circle">
           <i class="bi bi-shield-fill-check fs-3"></i>
@@ -77,9 +77,9 @@
 <div class="row g-4 mb-4">
   <div class="col-12 d-flex justify-content-between align-items-center">
     <h4 class="fw-bold text-white mb-0">
-      <i class="bi bi-fire text-warning me-2"></i>LPG Cylinder &amp; Tank Pressure Levels — Real-Time
+      <i class="bi bi-fire text-warning me-2"></i>Simulated LPG Cylinder &amp; Tank Levels
     </h4>
-    <span class="badge bg-dark text-secondary border border-secondary border-opacity-50">Auto-Refreshed via Pressure Sensor</span>
+    <span class="badge bg-dark text-secondary border border-secondary border-opacity-50">Sample values only; not live telemetry</span>
   </div>
 
   {% for tank in tanks %}
@@ -116,21 +116,13 @@
   {% endfor %}
 </div>
 
-<!-- Operator Actions -->
+<!-- Operator Controls -->
 <div class="row">
   <div class="col-12">
     <div class="card card-modern p-4">
-      <h5 class="fw-bold mb-3 text-white"><i class="bi bi-sliders text-warning me-2"></i>Operator Actions &amp; Log Entries</h5>
-      <div class="d-flex flex-wrap gap-2">
-        <button class="btn btn-outline-warning" type="button" onclick="alert('LPG Cylinder Delivery intake workflow initialized!')">
-          <i class="bi bi-truck me-1"></i>Log LPG Cylinder Delivery
-        </button>
-        <button class="btn btn-outline-info" type="button" onclick="alert('Manual pressure reading recorded across all 4 LPG tanks!')">
-          <i class="bi bi-pencil-square me-1"></i>Record Manual Pressure Reading
-        </button>
-        <button class="btn btn-outline-danger" type="button" onclick="alert('Emergency gas shutoff valve test executed. System intact.')">
-          <i class="bi bi-shield-slash me-1"></i>Test Emergency Shut-Off Valve (ESD)
-        </button>
+      <h5 class="fw-bold mb-3 text-white"><i class="bi bi-sliders text-warning me-2"></i>Operator Controls</h5>
+      <div class="alert alert-warning mb-0" role="status">
+        These controls are not connected to tank equipment or a recording service. No delivery, sensor reading, or shut-off test can be performed from this demonstration dashboard.
       </div>
     </div>
   </div>
