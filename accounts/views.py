@@ -123,10 +123,41 @@ class ProfileUpdateView(LoginRequiredMixin, UpdateView):
     def get_object(self, queryset=None):
         return self.request.user
 
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs["request"] = self.request
+        return kwargs
+
+    def _record_profile_attempt(self, form):
+        key = getattr(form, "attempt_cache_key", None)
+        if key:
+            try:
+                cache.incr(key)
+            except ValueError:
+                cache.add(key, 1, timeout=form.LOCKOUT_SECONDS)
+
     def form_valid(self, form):
-        messages.success(self.request, "Your profile details have been updated successfully.")
-        return super().form_valid(form)
+        response = super().form_valid(form)
+        key = getattr(form, "attempt_cache_key", None)
+        if key:
+            cache.delete(key)
+        messages.success(
+            self.request,
+            "Your profile details have been updated successfully.",
+        )
+        return response
 
     def form_invalid(self, form):
-        messages.error(self.request, "Failed to update profile. Please verify your input.")
+        is_throttled = any(
+            error.code == "profile_throttled"
+            for error in form.errors.as_data().get("__all__", [])
+        )
+        if not is_throttled:
+            self._record_profile_attempt(form)
+            messages.error(self.request, "Failed to update profile. Please verify your input.")
+        else:
+            messages.error(
+                self.request,
+                "Too many profile update attempts. Please try again in 15 minutes.",
+            )
         return super().form_invalid(form)
