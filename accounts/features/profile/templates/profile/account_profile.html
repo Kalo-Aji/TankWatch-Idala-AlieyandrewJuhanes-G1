@@ -44,12 +44,8 @@
 
       {% if user.is_member and user.member_tank.setup_complete %}
       <div class="mb-3">
-        <label class="text-secondary small d-block mb-1">LPG Tank Size</label>
-        <div class="fw-semibold text-white">{{ user.member_tank.get_tank_size_display }}</div>
-      </div>
-      <div class="mb-3">
-        <label class="text-secondary small d-block mb-1">LPG Brand</label>
-        <div class="fw-semibold text-white">{{ user.member_tank.get_lpg_brand_display }}</div>
+        <label class="text-secondary small d-block mb-1">LPG Tank</label>
+        <div class="fw-semibold text-white">{{ user.member_tank.get_lpg_brand_display }} · {{ user.member_tank.get_tank_size_display }}</div>
       </div>
       {% endif %}
 
@@ -73,7 +69,6 @@
         <div>
           <h4 class="fw-bold mb-1 text-white"><i class="bi bi-pencil-square text-warning me-2"></i>{% if user.is_member and not user.member_tank.setup_complete %}Set Up Your LPG Tank{% else %}Edit Station Profile{% endif %}</h4>
           <p class="text-secondary small mb-0">{% if user.is_member and not user.member_tank.setup_complete %}Choose your tank size and LPG brand to continue.{% else %}Update your contact details and LPG tank selection.{% endif %}</p>
-          <p class="text-secondary small mb-0">{% if user.is_member and not user.member_tank.setup_complete %}Choose your tank size and LPG brand to complete setup.{% else %}Update contact and notification routing details{% endif %}</p>
         </div>
         <span class="badge bg-dark text-secondary border border-secondary border-opacity-25">Self-Service</span>
       </div>
@@ -137,7 +132,7 @@
             </label>
             {{ form.tank_size }}
             {% for error in form.tank_size.errors %}
-              <div class="text-danger small mt-1"><i class="bi bi-exclamation-circle me-1"></i>{{ error }}</div>
+              <div class="text-danger small mt-1">{{ error }}</div>
             {% endfor %}
           </div>
 
@@ -147,7 +142,7 @@
             </label>
             {{ form.lpg_brand }}
             {% for error in form.lpg_brand.errors %}
-              <div class="text-danger small mt-1"><i class="bi bi-exclamation-circle me-1"></i>{{ error }}</div>
+              <div class="text-danger small mt-1">{{ error }}</div>
             {% endfor %}
           </div>
           {% endif %}

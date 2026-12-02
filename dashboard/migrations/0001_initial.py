@@ -32,9 +32,15 @@ class Migration(migrations.Migration):
             name='MemberTank',
             fields=[
                 ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
-                ('capacity_kg', models.DecimalField(decimal_places=2, default=Decimal('14.20'), max_digits=5)),
+                ('tank_size', models.CharField(blank=True, choices=[('5-7', '5kg - 7kg'), ('22', '22kg'), ('50', '50kg')], default='', max_length=3)),
+                ('lpg_brand', models.CharField(blank=True, choices=[('PETRON_GASUL', 'Petron Gasul'), ('SOLANE', 'Solane'), ('PRYCE_GAS', 'Pryce Gas'), ('PHOENIX_SUPER_LPG', 'Phoenix Super LPG'), ('REGASCO', 'Regasco')], default='', max_length=20)),
+                ('setup_complete', models.BooleanField(default=False)),
+                ('capacity_kg', models.DecimalField(decimal_places=2, default=Decimal('14.20'), max_digits=5, validators=[django.core.validators.MinValueValidator(Decimal('0.01'))])),
                 ('remaining_kg', models.DecimalField(decimal_places=2, default=Decimal('14.20'), max_digits=5, validators=[django.core.validators.MinValueValidator(Decimal('0.00'))])),
                 ('user', models.OneToOneField(on_delete=django.db.models.deletion.CASCADE, related_name='member_tank', to=settings.AUTH_USER_MODEL)),
             ],
+            options={
+                'constraints': [models.CheckConstraint(condition=models.Q(('capacity_kg__gt', 0), ('remaining_kg__gte', 0), ('remaining_kg__lte', models.F('capacity_kg'))), name='member_tank_level_within_capacity')],
+            },
         ),
     ]
