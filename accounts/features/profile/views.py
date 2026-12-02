@@ -1,5 +1,6 @@
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
+from django.core.cache import cache
 from decimal import Decimal
 from django.urls import reverse_lazy
 from django.views.generic.edit import UpdateView
@@ -17,6 +18,19 @@ class ProfileUpdateView(LoginRequiredMixin, UpdateView):
 
     def get_object(self, queryset=None):
         return self.request.user
+
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs["request"] = self.request
+        return kwargs
+
+    def _record_profile_attempt(self, form):
+        key = getattr(form, "attempt_cache_key", None)
+        if key:
+            try:
+                cache.incr(key)
+            except ValueError:
+                cache.add(key, 1, timeout=form.LOCKOUT_SECONDS)
 
     def form_valid(self, form):
         redirect_to_dashboard = False
@@ -53,6 +67,9 @@ class ProfileUpdateView(LoginRequiredMixin, UpdateView):
             self.request,
             "Your profile details have been updated successfully.",
         )
+        key = getattr(form, "attempt_cache_key", None)
+        if key:
+            cache.delete(key)
         response = super().form_valid(form)
         if redirect_to_dashboard:
             from django.shortcuts import redirect
@@ -60,8 +77,19 @@ class ProfileUpdateView(LoginRequiredMixin, UpdateView):
         return response
 
     def form_invalid(self, form):
-        messages.error(
-            self.request,
-            "Failed to update profile. Please verify your input.",
+        is_throttled = any(
+            error.code == "profile_throttled"
+            for error in form.errors.as_data().get("__all__", [])
         )
+        if not is_throttled:
+            self._record_profile_attempt(form)
+            messages.error(
+                self.request,
+                "Failed to update profile. Please verify your input.",
+            )
+        else:
+            messages.error(
+                self.request,
+                "Too many profile update attempts. Please try again in 15 minutes.",
+            )
         return super().form_invalid(form)
