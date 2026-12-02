@@ -1,9 +1,9 @@
 ﻿<!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark" data-bs-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}TankWatch - Intelligent Fuel & LPG Gas Monitoring{% endblock %}</title>
+  <title>{% block title %}TankWatch{% endblock %}</title>
   <!-- Google Fonts: Inter -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -127,6 +127,81 @@
       color: #64748b;
       border-top: 1px solid rgba(255, 255, 255, 0.06);
     }
+    :root[data-theme="light"] body {
+      background-color: #f1f5f9;
+      color: #1f2937;
+    }
+    :root[data-theme="light"] .tw-navbar {
+      background: rgba(255, 255, 255, 0.94);
+      border-bottom-color: #e2e8f0;
+      box-shadow: 0 4px 20px rgba(15, 23, 42, 0.08);
+    }
+    :root[data-theme="light"] .tw-brand,
+    :root[data-theme="light"] .tw-navbar .nav-link {
+      color: #1f2937 !important;
+    }
+    :root[data-theme="light"] .tw-brand:hover {
+      color: #0f172a;
+    }
+    :root[data-theme="light"] .tw-navbar .navbar-toggler-icon {
+      filter: invert(1);
+    }
+    :root[data-theme="light"] .card-modern:not([style*="background"]) {
+      background: #ffffff;
+      border-color: #e2e8f0;
+      box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.1);
+      color: #1f2937;
+    }
+    :root[data-theme="light"] .card-modern:not([style*="background"]) .text-white,
+    :root[data-theme="light"] .card-modern:not([style*="background"]) .text-light {
+      color: #1f2937 !important;
+    }
+    :root[data-theme="light"] .card-modern:not([style*="background"]) .bg-dark {
+      background-color: #f8fafc !important;
+    }
+    :root[data-theme="light"] .card-modern:not([style*="background"]) .bg-dark .text-white {
+      color: #1f2937 !important;
+    }
+    :root[data-theme="light"] .form-control,
+    :root[data-theme="light"] .form-select {
+      background-color: #ffffff;
+      border-color: #cbd5e1;
+      color: #1f2937;
+    }
+    :root[data-theme="light"] .form-control:focus,
+    :root[data-theme="light"] .form-select:focus {
+      background-color: #ffffff;
+      color: #1f2937;
+    }
+    :root[data-theme="light"] .table-modern {
+      color: #1f2937;
+      border-color: #e2e8f0;
+    }
+    :root[data-theme="light"] .table-modern thead th {
+      background: #eaf0f6;
+      color: #475569;
+      border-bottom-color: #cbd5e1;
+    }
+    :root[data-theme="light"] .table-modern tbody td {
+      color: #1f2937;
+      border-bottom-color: #e2e8f0;
+    }
+    :root[data-theme="light"] .table-hover tbody tr:hover {
+      background-color: #f8fafc;
+    }
+    :root[data-theme="light"] footer {
+      background: #ffffff;
+      color: #64748b;
+      border-top-color: #e2e8f0;
+    }
+    :root[data-theme="light"] .dropdown-menu-dark {
+      --bs-dropdown-bg: #ffffff;
+      --bs-dropdown-color: #1f2937;
+      --bs-dropdown-link-color: #1f2937;
+      --bs-dropdown-link-hover-bg: #f1f5f9;
+      --bs-dropdown-header-color: #64748b;
+      --bs-dropdown-border-color: #e2e8f0;
+    }
   </style>
   {% block extra_head %}{% endblock %}
 </head>
@@ -161,12 +236,6 @@
               <li class="nav-item">
                 <a class="nav-link text-info fw-semibold" href="{% url 'operator_dashboard' %}">
                   <i class="bi bi-broadcast text-info me-1"></i> Tank Telemetry & Ullage
-                </a>
-              </li>
-            {% else %}
-              <li class="nav-item">
-                <a class="nav-link text-success fw-semibold" href="{% url 'member_dashboard' %}">
-                  <i class="bi bi-fuel-pump text-success me-1"></i> Fleet Fuel Supply
                 </a>
               </li>
             {% endif %}
