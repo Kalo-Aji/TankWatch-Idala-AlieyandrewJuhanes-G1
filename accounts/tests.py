@@ -1,8 +1,16 @@
+from accounts.features.authentication.tests import (
+    AuthenticationFeatureTests,
+    AuthenticationHardeningTests,
+)
+from accounts.features.profile.tests import ProfileFeatureTests
+from accounts.features.registration.tests import RegistrationFeatureTests
+
 from django.core.cache import cache
 from django.test import Client, TestCase
 from django.urls import reverse
 
 from accounts.models import CustomUser
+from dashboard.features.member_dashboard.models import MemberTank
 
 
 class ProfileHardeningTests(TestCase):
@@ -21,6 +29,12 @@ class ProfileHardeningTests(TestCase):
             email="other@example.com",
             password="Secure-Test-Password-2026!",
         )
+        MemberTank.objects.create(
+            user=self.user,
+            tank_size=MemberTank.TankSize.MEDIUM,
+            lpg_brand=MemberTank.LPGBrand.SOLANE,
+            setup_complete=True,
+        )
         self.profile_url = reverse("profile")
         self.login_url = reverse("login")
 
@@ -33,6 +47,8 @@ class ProfileHardeningTests(TestCase):
             "last_name": "Member",
             "email": "member@example.com",
             "contact_number": "+15550001111",
+            "tank_size": MemberTank.TankSize.MEDIUM,
+            "lpg_brand": MemberTank.LPGBrand.SOLANE,
         }
         payload.update(overrides)
         return payload
@@ -169,3 +185,12 @@ class ProfileHardeningTests(TestCase):
         self.assertEqual(response.status_code, 403)
         self.user.refresh_from_db()
         self.assertEqual(self.user.first_name, "Jane")
+
+
+__all__ = [
+    "AuthenticationFeatureTests",
+    "AuthenticationHardeningTests",
+    "ProfileFeatureTests",
+    "ProfileHardeningTests",
+    "RegistrationFeatureTests",
+]
