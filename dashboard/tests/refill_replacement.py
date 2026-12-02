@@ -1,0 +1,403 @@
+from decimal import Decimal
+
+from django.db import IntegrityError, transaction
+from django.test import Client, TestCase
+from django.urls import reverse
+
+from accounts.models import CustomUser
+from dashboard.models import ConsumptionRecord, LPGSupplyRequest, MemberTank
+
+
+class MemberSupplyRequestTests(TestCase):
+    def setUp(self):
+        self.member = CustomUser.objects.create_user(
+            username="member",
+            email="member@example.com",
+            password="Secure-Test-Password-2026!",
+            role=CustomUser.Role.MEMBER,
+        )
+        self.other_member = CustomUser.objects.create_user(
+            username="other",
+            email="other@example.com",
+            password="Secure-Test-Password-2026!",
+            role=CustomUser.Role.MEMBER,
+        )
+        self.operator = CustomUser.objects.create_user(
+            username="operator",
+            email="operator@example.com",
+            password="Secure-Test-Password-2026!",
+            role=CustomUser.Role.OPERATOR,
+        )
+        self.admin = CustomUser.objects.create_superuser(
+            username="admin",
+            email="admin@example.com",
+            password="Secure-Test-Password-2026!",
+        )
+        self.member_dashboard_url = reverse("member_dashboard")
+        self.profile_url = reverse("profile")
+        self.request_url = reverse("member_supply_request")
+        self.client.force_login(self.member)
+
+    def _create_tank(self, user=None, remaining="14.20", capacity="14.20"):
+        user = user or self.member
+        return MemberTank.objects.create(
+            user=user,
+            tank_size=MemberTank.TankSize.SMALL,
+            lpg_brand=MemberTank.LPGBrand.PETRON_GASUL,
+            setup_complete=True,
+            capacity_kg=Decimal(capacity),
+            remaining_kg=Decimal(remaining),
+        )
+
+    def _profile_payload(self, **overrides):
+        payload = {
+            "first_name": "Test",
+            "last_name": "Member",
+            "email": "member@example.com",
+            "contact_number": "",
+            "tank_size": MemberTank.TankSize.SMALL,
+            "lpg_brand": MemberTank.LPGBrand.PETRON_GASUL,
+        }
+        payload.update(overrides)
+        return payload
+
+    def _supply_request_payload(self, request_type, **overrides):
+        payload = {
+            "request_type": request_type,
+            "tank_size": MemberTank.TankSize.SMALL,
+            "lpg_brand": MemberTank.LPGBrand.PETRON_GASUL,
+        }
+        payload.update(overrides)
+        return payload
+
+    def test_new_member_is_sent_to_tank_setup_before_dashboard(self):
+        response = self.client.get(reverse("dashboard_dispatch"))
+
+        self.assertRedirects(
+            response,
+            self.profile_url,
+            fetch_redirect_response=False,
+        )
+        self.assertFalse(MemberTank.objects.get(user=self.member).setup_complete)
+
+    def test_member_can_set_up_tank_size_and_brand(self):
+        response = self.client.post(
+            self.profile_url,
+            self._profile_payload(
+                tank_size=MemberTank.TankSize.MEDIUM,
+                lpg_brand=MemberTank.LPGBrand.SOLANE,
+            ),
+        )
+
+        self.assertRedirects(
+            response,
+            self.member_dashboard_url,
+            fetch_redirect_response=False,
+        )
+        tank = MemberTank.objects.get(user=self.member)
+        self.assertTrue(tank.setup_complete)
+        self.assertEqual(tank.capacity_kg, Decimal("22.00"))
+        self.assertEqual(tank.remaining_kg, Decimal("22.00"))
+        self.assertEqual(tank.lpg_brand, MemberTank.LPGBrand.SOLANE)
+
+    def test_changing_tank_size_preserves_remaining_percentage(self):
+        tank = self._create_tank(remaining="11.00", capacity="22.00")
+
+        self.client.post(
+            self.profile_url,
+            self._profile_payload(
+                tank_size=MemberTank.TankSize.LARGE,
+                lpg_brand=MemberTank.LPGBrand.SOLANE,
+            ),
+        )
+
+        tank.refresh_from_db()
+        self.assertEqual(tank.capacity_kg, Decimal("50.00"))
+        self.assertEqual(tank.remaining_kg, Decimal("25.00"))
+
+    def test_member_tank_setup_rejects_invalid_size_and_brand(self):
+        self.client.post(
+            self.profile_url,
+            self._profile_payload(tank_size="999", lpg_brand="UNKNOWN"),
+        )
+
+        self.assertFalse(MemberTank.objects.filter(user=self.member).exists())
+
+    def test_low_lpg_alert_and_request_options_show_at_15_percent(self):
+        self._create_tank(remaining="2.13", capacity="14.20")
+
+        response = self.client.get(self.member_dashboard_url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'id="low-lpg-alert"')
+        self.assertContains(response, "Request Refill")
+        self.assertContains(response, "Request Replacement")
+        self.assertContains(response, "Acknowledge")
+
+    def test_low_lpg_alert_is_hidden_above_15_percent(self):
+        self._create_tank(remaining="2.20", capacity="14.20")
+
+        response = self.client.get(self.member_dashboard_url)
+
+        self.assertNotContains(response, 'id="low-lpg-alert"')
+
+    def test_consumption_can_cross_low_threshold_and_redirects_after_post(self):
+        tank = self._create_tank(remaining="2.20", capacity="14.20")
+
+        response = self.client.post(
+            self.member_dashboard_url,
+            {"amount_kg": "0.10"},
+        )
+
+        self.assertRedirects(
+            response,
+            self.member_dashboard_url,
+            fetch_redirect_response=False,
+        )
+        tank.refresh_from_db()
+        self.assertEqual(tank.remaining_kg, Decimal("2.10"))
+        self.assertEqual(
+            ConsumptionRecord.objects.filter(user=self.member).count(),
+            1,
+        )
+        self.assertContains(
+            self.client.get(self.member_dashboard_url),
+            'id="low-lpg-alert"',
+        )
+
+    def test_consumption_cannot_make_tank_balance_negative(self):
+        tank = self._create_tank(remaining="1.00", capacity="14.20")
+
+        response = self.client.post(
+            self.member_dashboard_url,
+            {"amount_kg": "1.01"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        tank.refresh_from_db()
+        self.assertEqual(tank.remaining_kg, Decimal("1.00"))
+        self.assertFalse(ConsumptionRecord.objects.filter(user=self.member).exists())
+
+    def test_member_can_submit_a_refill_request_when_tank_is_low(self):
+        self._create_tank(remaining="2.00", capacity="14.20")
+
+        response = self.client.post(
+            self.request_url,
+            self._supply_request_payload(
+                LPGSupplyRequest.RequestType.REFILL,
+                user_id=self.other_member.pk,
+            ),
+        )
+
+        self.assertRedirects(
+            response,
+            self.member_dashboard_url,
+            fetch_redirect_response=False,
+        )
+        supply_request = LPGSupplyRequest.objects.get()
+        self.assertEqual(supply_request.user, self.member)
+        self.assertEqual(
+            supply_request.request_type,
+            LPGSupplyRequest.RequestType.REFILL,
+        )
+        self.assertEqual(supply_request.tank_size, MemberTank.TankSize.SMALL)
+        self.assertEqual(supply_request.lpg_brand, MemberTank.LPGBrand.PETRON_GASUL)
+        self.assertEqual(supply_request.status, LPGSupplyRequest.Status.PROCESSING)
+
+    def test_supply_request_requires_a_completed_tank_setup(self):
+        response = self.client.post(
+            self.request_url,
+            self._supply_request_payload(LPGSupplyRequest.RequestType.REFILL),
+        )
+
+        self.assertRedirects(
+            response,
+            self.profile_url,
+            fetch_redirect_response=False,
+        )
+        self.assertFalse(MemberTank.objects.filter(user=self.member).exists())
+        self.assertFalse(LPGSupplyRequest.objects.exists())
+
+    def test_invalid_order_size_and_brand_are_rejected(self):
+        self._create_tank(remaining="2.00", capacity="14.20")
+
+        for invalid_selection in (
+            {"tank_size": "100"},
+            {"lpg_brand": "UNLISTED_SUPPLIER"},
+        ):
+            with self.subTest(invalid_selection=invalid_selection):
+                response = self.client.post(
+                    self.request_url,
+                    self._supply_request_payload(
+                        LPGSupplyRequest.RequestType.REFILL,
+                        **invalid_selection,
+                    ),
+                )
+                self.assertEqual(response.status_code, 302)
+                self.assertFalse(LPGSupplyRequest.objects.exists())
+
+    def test_database_rejects_invalid_order_choices(self):
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                LPGSupplyRequest.objects.create(
+                    user=self.member,
+                    request_type="FREE_GAS",
+                    tank_size="100",
+                    lpg_brand="UNLISTED_SUPPLIER",
+                )
+
+    def test_processing_refill_suppresses_low_lpg_alert(self):
+        self._create_tank(remaining="2.00", capacity="14.20")
+
+        self.client.post(
+            self.request_url,
+            self._supply_request_payload(LPGSupplyRequest.RequestType.REFILL),
+        )
+        response = self.client.get(self.member_dashboard_url)
+
+        self.assertNotContains(response, 'id="low-lpg-alert"')
+        self.assertContains(response, "Processing")
+        self.assertContains(response, "is now processing in TankWatch")
+
+    def test_member_can_choose_order_size_and_brand(self):
+        self._create_tank(remaining="2.00", capacity="14.20")
+
+        self.client.post(
+            self.request_url,
+            self._supply_request_payload(
+                LPGSupplyRequest.RequestType.REFILL,
+                tank_size=MemberTank.TankSize.LARGE,
+                lpg_brand=MemberTank.LPGBrand.SOLANE,
+            ),
+        )
+
+        supply_request = LPGSupplyRequest.objects.get()
+        self.assertEqual(supply_request.tank_size, MemberTank.TankSize.LARGE)
+        self.assertEqual(supply_request.lpg_brand, MemberTank.LPGBrand.SOLANE)
+
+    def test_member_can_submit_a_replacement_request_when_tank_is_low(self):
+        self._create_tank(remaining="2.00", capacity="14.20")
+
+        response = self.client.post(
+            self.request_url,
+            self._supply_request_payload(LPGSupplyRequest.RequestType.REPLACEMENT),
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(
+            LPGSupplyRequest.objects.get().request_type,
+            LPGSupplyRequest.RequestType.REPLACEMENT,
+        )
+
+    def test_replacement_request_is_allowed_at_exactly_15_percent(self):
+        self._create_tank(remaining="2.13", capacity="14.20")
+
+        response = self.client.post(
+            self.request_url,
+            self._supply_request_payload(LPGSupplyRequest.RequestType.REPLACEMENT),
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(
+            LPGSupplyRequest.objects.get().request_type,
+            LPGSupplyRequest.RequestType.REPLACEMENT,
+        )
+
+    def test_member_can_request_refill_when_tank_is_not_low(self):
+        self._create_tank(remaining="3.00", capacity="14.20")
+
+        response = self.client.post(
+            self.request_url,
+            self._supply_request_payload(LPGSupplyRequest.RequestType.REFILL),
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(
+            LPGSupplyRequest.objects.get().request_type,
+            LPGSupplyRequest.RequestType.REFILL,
+        )
+
+    def test_replacement_request_is_rejected_when_tank_is_not_low(self):
+        self._create_tank(remaining="3.00", capacity="14.20")
+
+        response = self.client.post(
+            self.request_url,
+            self._supply_request_payload(LPGSupplyRequest.RequestType.REPLACEMENT),
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(LPGSupplyRequest.objects.exists())
+
+    def test_invalid_supply_request_type_is_rejected(self):
+        self._create_tank(remaining="2.00", capacity="14.20")
+
+        response = self.client.post(
+            self.request_url,
+            self._supply_request_payload("FREE_GAS"),
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(LPGSupplyRequest.objects.exists())
+
+    def test_supply_request_requires_login_and_member_role(self):
+        self.client.logout()
+        anonymous_response = self.client.post(
+            self.request_url,
+            {"request_type": LPGSupplyRequest.RequestType.REFILL},
+        )
+        self.assertEqual(anonymous_response.status_code, 302)
+
+        self.client.force_login(self.operator)
+        operator_response = self.client.post(
+            self.request_url,
+            self._supply_request_payload(LPGSupplyRequest.RequestType.REFILL),
+        )
+        self.assertEqual(operator_response.status_code, 302)
+        self.client.force_login(self.admin)
+        admin_response = self.client.post(
+            self.request_url,
+            self._supply_request_payload(LPGSupplyRequest.RequestType.REFILL),
+        )
+        self.assertEqual(admin_response.status_code, 302)
+        self.assertFalse(LPGSupplyRequest.objects.exists())
+
+    def test_supply_request_endpoint_rejects_get(self):
+        self._create_tank(remaining="2.00", capacity="14.20")
+
+        response = self.client.get(self.request_url)
+
+        self.assertEqual(response.status_code, 405)
+        self.assertFalse(LPGSupplyRequest.objects.exists())
+
+    def test_member_dashboard_shows_only_own_supply_requests(self):
+        self._create_tank(remaining="2.00", capacity="14.20")
+        LPGSupplyRequest.objects.create(
+            user=self.member,
+            request_type=LPGSupplyRequest.RequestType.REPLACEMENT,
+        )
+        LPGSupplyRequest.objects.create(
+            user=self.other_member,
+            request_type=LPGSupplyRequest.RequestType.REFILL,
+        )
+
+        response = self.client.get(self.member_dashboard_url)
+
+        self.assertContains(response, "Cylinder replacement")
+        self.assertNotContains(response, "Your refill request")
+        self.assertEqual(
+            list(response.context["lpg_supply_requests"]),
+            list(LPGSupplyRequest.objects.filter(user=self.member)),
+        )
+
+    def test_supply_request_requires_csrf_token(self):
+        self._create_tank(remaining="2.00", capacity="14.20")
+        client = Client(enforce_csrf_checks=True)
+        client.force_login(self.member)
+
+        response = client.post(
+            self.request_url,
+            self._supply_request_payload(LPGSupplyRequest.RequestType.REFILL),
+        )
+
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(LPGSupplyRequest.objects.exists())
