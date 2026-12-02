@@ -1,3 +1,13 @@
-from django.test import TestCase
+from accounts.features.authentication.tests import (
+    AuthenticationFeatureTests,
+    AuthenticationHardeningTests,
+)
+from accounts.features.profile.tests import ProfileFeatureTests
+from accounts.features.registration.tests import RegistrationFeatureTests
 
-# Create your tests here.
+__all__ = [
+    "AuthenticationFeatureTests",
+    "AuthenticationHardeningTests",
+    "ProfileFeatureTests",
+    "RegistrationFeatureTests",
+]
