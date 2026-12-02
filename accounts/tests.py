@@ -3,11 +3,15 @@ from accounts.features.authentication.tests import (
     AuthenticationHardeningTests,
 )
 from accounts.features.profile.tests import ProfileFeatureTests
-from accounts.features.registration.tests import RegistrationFeatureTests
+from accounts.features.registration.tests import (
+    RegistrationFeatureTests,
+    RegistrationHardeningTests,
+)
 
 __all__ = [
     "AuthenticationFeatureTests",
     "AuthenticationHardeningTests",
     "ProfileFeatureTests",
     "RegistrationFeatureTests",
+    "RegistrationHardeningTests",
 ]

@@ -1,5 +1,9 @@
+import hashlib
+
 from django import forms
 from django.contrib.auth.forms import UserCreationForm
+from django.core.cache import cache
+from django.core.exceptions import ValidationError
 
 from accounts.features.shared.forms import add_bootstrap_classes
 from accounts.models import CustomUser
@@ -61,3 +65,57 @@ class CustomUserCreationForm(UserCreationForm):
         if CustomUser.objects.filter(email__iexact=email).exists():
             raise forms.ValidationError("This email address is already registered.")
         return email
+
+
+class PublicUserCreationForm(CustomUserCreationForm):
+    MAX_SIGNUP_ATTEMPTS = 5
+    LOCKOUT_SECONDS = 15 * 60
+
+    class Meta(CustomUserCreationForm.Meta):
+        model = CustomUser
+        fields = (
+            "username",
+            "email",
+            "first_name",
+            "last_name",
+            "contact_number",
+        )
+
+    def __init__(self, *args, request=None, **kwargs):
+        self.request = request
+        super().__init__(*args, **kwargs)
+        self.fields["role"].choices = [
+            (CustomUser.Role.MEMBER, "Client / Member"),
+            (CustomUser.Role.OPERATOR, "Tank Operator / Staff"),
+        ]
+
+    def _attempt_cache_key(self):
+        remote_addr = self.request.META.get("REMOTE_ADDR", "") if self.request else ""
+        digest = hashlib.sha256(remote_addr.encode("utf-8")).hexdigest()
+        return f"signup-attempts:{digest}"
+
+    def clean(self):
+        self.attempt_cache_key = self._attempt_cache_key()
+        if cache.get(self.attempt_cache_key, 0) >= self.MAX_SIGNUP_ATTEMPTS:
+            raise ValidationError(
+                "Too many registration attempts. Please try again in 15 minutes.",
+                code="signup_throttled",
+            )
+        return super().clean()
+
+    def clean_username(self):
+        username = self.cleaned_data.get("username", "").strip()
+        if not username:
+            raise forms.ValidationError("Username is required.")
+        if CustomUser.objects.filter(username__iexact=username).exists():
+            raise forms.ValidationError("This username is already taken.")
+        return username
+
+    def save(self, commit=True):
+        user = super().save(commit=False)
+        user.role = CustomUser.Role.MEMBER
+        user.is_staff = False
+        user.is_superuser = False
+        if commit:
+            user.save()
+        return user
