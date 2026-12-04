@@ -9,6 +9,7 @@ from accounts.features.registration.tests import (
 )
 
 from django.core.cache import cache
+from django.db import IntegrityError, transaction
 from django.test import Client, TestCase
 from django.urls import reverse
 
@@ -188,6 +189,23 @@ class ProfileHardeningTests(TestCase):
         self.assertEqual(response.status_code, 403)
         self.user.refresh_from_db()
         self.assertEqual(self.user.first_name, "Jane")
+
+    def test_database_rejects_case_insensitive_duplicate_emails(self):
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                CustomUser.objects.create_user(
+                    username="duplicate-email",
+                    email=self.user.email.upper(),
+                    password="Secure-Test-Password-2026!",
+                )
+
+    def test_database_rejects_invalid_user_roles(self):
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                CustomUser.objects.create_user(
+                    username="invalid-role",
+                    role="UNKNOWN",
+                )
 
 
 __all__ = [

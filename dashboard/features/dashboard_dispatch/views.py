@@ -1,6 +1,6 @@
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.http import HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect
 from django.shortcuts import render
@@ -134,7 +134,23 @@ class SupplierAssignOrderView(RoleRequiredMixin, View):
                 return redirect("supplier_dashboard")
             order.assigned_driver = driver
             order.status = LPGSupplyRequest.Status.ASSIGNED
-            order.save(update_fields=["assigned_driver", "status"])
+            try:
+                with transaction.atomic():
+                    order.save(update_fields=["assigned_driver", "status"])
+            except IntegrityError:
+                if LPGSupplyRequest.objects.filter(
+                    assigned_driver=driver,
+                    status__in=[
+                        LPGSupplyRequest.Status.ASSIGNED,
+                        LPGSupplyRequest.Status.DELIVERING,
+                    ],
+                ).exclude(pk=order.pk).exists():
+                    messages.error(
+                        request,
+                        f"Driver @{driver.username} is already handling an order.",
+                    )
+                    return redirect("supplier_dashboard")
+                raise
         messages.success(
             request,
             f"Order #{order.pk} was assigned to @{driver.username}.",

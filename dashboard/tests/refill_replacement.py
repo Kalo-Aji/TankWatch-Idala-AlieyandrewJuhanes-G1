@@ -308,6 +308,51 @@ class MemberSupplyRequestTests(TestCase):
                     lpg_brand="UNLISTED_SUPPLIER",
                 )
 
+    def test_database_rejects_invalid_tank_choices(self):
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                MemberTank.objects.create(
+                    user=self.member,
+                    tank_size="100",
+                    lpg_brand="UNLISTED_SUPPLIER",
+                )
+
+    def test_database_rejects_nonpositive_consumption_records(self):
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                ConsumptionRecord.objects.create(
+                    user=self.member,
+                    amount_kg=Decimal("0.00"),
+                )
+
+    def test_database_prevents_double_booking_a_driver(self):
+        supplier = CustomUser.objects.create_user(
+            username="supplier",
+            password="Secure-Test-Password-2026!",
+            role=CustomUser.Role.SUPPLIER,
+        )
+        driver = CustomUser.objects.create_user(
+            username="driver",
+            password="Secure-Test-Password-2026!",
+            role=CustomUser.Role.DRIVER,
+            created_by=supplier,
+        )
+        LPGSupplyRequest.objects.create(
+            user=self.member,
+            request_type=LPGSupplyRequest.RequestType.REFILL,
+            status=LPGSupplyRequest.Status.ASSIGNED,
+            assigned_driver=driver,
+        )
+
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                LPGSupplyRequest.objects.create(
+                    user=self.other_member,
+                    request_type=LPGSupplyRequest.RequestType.REFILL,
+                    status=LPGSupplyRequest.Status.DELIVERING,
+                    assigned_driver=driver,
+                )
+
     def test_processing_refill_suppresses_low_lpg_alert(self):
         self._create_tank(remaining="2.00", capacity="14.20")
 
