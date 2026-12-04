@@ -10,6 +10,8 @@ class AdminUserCreationForm(CustomUserCreationForm):
         choices=[
             (CustomUser.Role.MEMBER, "Client / Member"),
             (CustomUser.Role.OPERATOR, "Tank Operator / Staff"),
+            (CustomUser.Role.SUPPLIER, "Supplier"),
+            (CustomUser.Role.DRIVER, "Driver"),
             (CustomUser.Role.ADMIN, "System Administrator"),
         ],
         initial=CustomUser.Role.MEMBER,

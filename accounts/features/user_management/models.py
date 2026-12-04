@@ -6,6 +6,8 @@ class CustomUser(AbstractUser):
     class Role(models.TextChoices):
         ADMIN = "ADMIN", "Administrator"
         OPERATOR = "OPERATOR", "Operator"
+        SUPPLIER = "SUPPLIER", "Supplier"
+        DRIVER = "DRIVER", "Driver"
         MEMBER = "MEMBER", "Member"
         STUDENT = "STUDENT", "Student / Member"
 
@@ -21,12 +23,25 @@ class CustomUser(AbstractUser):
         verbose_name="Contact Number",
     )
     course = models.CharField(max_length=100, blank=True)
+    created_by = models.ForeignKey(
+        "self",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="created_accounts",
+    )
 
     def is_administrator(self):
         return self.role == self.Role.ADMIN or self.is_superuser
 
     def is_operator(self):
         return self.role == self.Role.OPERATOR
+
+    def is_supplier(self):
+        return self.role == self.Role.SUPPLIER
+
+    def is_driver(self):
+        return self.role == self.Role.DRIVER
 
     def is_member(self):
         return self.role in (self.Role.MEMBER, self.Role.STUDENT)

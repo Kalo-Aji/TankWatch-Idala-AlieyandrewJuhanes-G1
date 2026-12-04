@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+
+{% block title %}Order #{{ order.pk }} Details | TankWatch{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-8">
+    <div class="card card-modern p-4 p-md-5">
+      <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+        <div>
+          <h1 class="h3 fw-bold text-white mb-1">Order #{{ order.pk }} Details</h1>
+          <p class="text-secondary mb-0">{{ order.get_request_type_display }}</p>
+        </div>
+        <span class="badge {% if status_label == 'Delivered' %}bg-success{% elif status_label == 'Ongoing' %}bg-info text-dark{% else %}bg-warning text-dark{% endif %} fs-6">
+          {{ status_label }}
+        </span>
+      </div>
+
+      <dl class="row mb-4">
+        <dt class="col-sm-5 text-secondary">LPG brand</dt>
+        <dd class="col-sm-7 text-white">{{ order.get_lpg_brand_display }}</dd>
+
+        <dt class="col-sm-5 text-secondary">Order quantity</dt>
+        <dd class="col-sm-7 text-white">{{ order_quantity }}</dd>
+
+        <dt class="col-sm-5 text-secondary">Estimated gas price</dt>
+        <dd class="col-sm-7 text-warning fw-bold">₱{{ order_price_display }}</dd>
+
+        <dt class="col-sm-5 text-secondary">Order status</dt>
+        <dd class="col-sm-7 text-white">{{ status_label }}</dd>
+
+        {% if order.assigned_driver %}
+          <dt class="col-sm-5 text-secondary">Assigned driver</dt>
+          <dd class="col-sm-7 text-white">@{{ order.assigned_driver.username }}</dd>
+        {% endif %}
+
+        <dt class="col-sm-5 text-secondary">Order date</dt>
+        <dd class="col-sm-7 text-white">{{ order.created_at|date:"M d, Y - g:i A" }}</dd>
+      </dl>
+
+      <div class="d-flex flex-wrap gap-2 border-top border-secondary pt-4">
+        <a class="btn btn-outline-light" href="{% url 'member_dashboard' %}">Back to dashboard</a>
+        {% if can_cancel_order %}
+          <form method="post" action="{% url 'member_order_delete' order.pk %}" onsubmit="return confirm('Cancel and delete this order? This action cannot be undone.');">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-outline-danger">Cancel Order</button>
+          </form>
+        {% else %}
+          <span class="text-secondary align-self-center">Orders that are delivering or delivered cannot be cancelled.</span>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

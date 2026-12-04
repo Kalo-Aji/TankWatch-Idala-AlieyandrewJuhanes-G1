@@ -6,6 +6,7 @@ from django.urls import reverse
 from accounts.models import CustomUser
 from dashboard.features.member_dashboard.models import (
     ConsumptionRecord,
+    LPGSupplyRequest,
     MemberTank,
 )
 
@@ -233,9 +234,30 @@ class MemberConsumptionTests(TestCase):
                 "level_percent": float(Decimal("1.70") / Decimal("14.20") * 100),
                 "remaining_kg": "1.70",
                 "capacity_kg": "14.20",
+                "tank_size": "",
+                "lpg_brand": "",
+                "delivered_orders": [],
             },
         )
         self.assertEqual(response["Cache-Control"], "max-age=0, no-cache, no-store, must-revalidate, private")
+
+    def test_delivery_notification_is_returned_once_to_order_owner(self):
+        order = LPGSupplyRequest.objects.create(
+            user=self.user,
+            request_type=LPGSupplyRequest.RequestType.REFILL,
+            status=LPGSupplyRequest.Status.DELIVERED,
+        )
+
+        response = self.client.get(reverse("member_tank_status"))
+
+        self.assertEqual(
+            response.json()["delivered_orders"],
+            [{"id": order.pk, "request_type": LPGSupplyRequest.RequestType.REFILL}],
+        )
+        order.refresh_from_db()
+        self.assertTrue(order.delivery_notification_shown)
+        next_response = self.client.get(reverse("member_tank_status"))
+        self.assertEqual(next_response.json()["delivered_orders"], [])
 
     def test_dashboard_contains_live_simulation_polling(self):
         response = self.client.get(self.url)
