@@ -20,6 +20,9 @@ class AdminDashboardView(RoleRequiredMixin, TemplateView):
         context["operator_count"] = all_users.filter(
             role=CustomUser.Role.OPERATOR
         ).count()
+        context["supplier_count"] = all_users.filter(
+            role=CustomUser.Role.SUPPLIER
+        ).count()
         context["member_count"] = all_users.filter(
             role__in=[CustomUser.Role.MEMBER, CustomUser.Role.STUDENT]
         ).count()

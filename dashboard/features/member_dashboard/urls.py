@@ -6,6 +6,9 @@ from dashboard.features.member_dashboard.views import (
     LPGSupplyRequestView,
     MemberDashboardView,
     MemberTankStatusView,
+    MemberOrderHistoryView,
+    MemberOrderDetailView,
+    MemberOrderDeleteView,
 )
 
 urlpatterns = [
@@ -33,5 +36,20 @@ urlpatterns = [
         "dashboard/member/",
         MemberDashboardView.as_view(),
         name="member_dashboard",
+    ),
+    path(
+        "dashboard/member/order-history/",
+        MemberOrderHistoryView.as_view(),
+        name="member_order_history",
+    ),
+    path(
+        "dashboard/member/orders/<int:pk>/",
+        MemberOrderDetailView.as_view(),
+        name="member_order_detail",
+    ),
+    path(
+        "dashboard/member/orders/<int:pk>/cancel/",
+        MemberOrderDeleteView.as_view(),
+        name="member_order_delete",
     ),
 ]

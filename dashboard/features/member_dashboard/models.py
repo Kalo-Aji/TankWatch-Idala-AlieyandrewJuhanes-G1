@@ -64,6 +64,14 @@ class MemberTank(models.Model):
     def __str__(self):
         return f"{self.user.username}'s LPG tank"
 
+    @classmethod
+    def capacity_for_size(cls, tank_size):
+        return {
+            cls.TankSize.SMALL: Decimal("7.00"),
+            cls.TankSize.MEDIUM: Decimal("22.00"),
+            cls.TankSize.LARGE: Decimal("50.00"),
+        }[tank_size]
+
     @property
     def level_percent(self):
         if self.capacity_kg <= 0:
@@ -98,6 +106,10 @@ class LPGSupplyRequest(models.Model):
 
     class Status(models.TextChoices):
         PROCESSING = "PROCESSING", "Processing"
+        ACCEPTED = "ACCEPTED", "Accepted"
+        ASSIGNED = "ASSIGNED", "Assigned"
+        DELIVERING = "DELIVERING", "Delivering"
+        DELIVERED = "DELIVERED", "Delivered"
 
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -125,6 +137,27 @@ class LPGSupplyRequest(models.Model):
         choices=Status.choices,
         default=Status.PROCESSING,
     )
+    accepted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="accepted_lpg_orders",
+    )
+    assigned_driver = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="assigned_lpg_orders",
+    )
+    estimated_total = models.DecimalField(
+        max_digits=8,
+        decimal_places=2,
+        null=True,
+        blank=True,
+    )
+    delivery_notification_shown = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -144,7 +177,15 @@ class LPGSupplyRequest(models.Model):
                             "REGASCO",
                         ]
                     )
-                    & models.Q(status__in=["PROCESSING"])
+                    & models.Q(
+                        status__in=[
+                            "PROCESSING",
+                            "ACCEPTED",
+                            "ASSIGNED",
+                            "DELIVERING",
+                            "DELIVERED",
+                        ]
+                    )
                 ),
                 name="lpg_request_valid_choices",
             ),

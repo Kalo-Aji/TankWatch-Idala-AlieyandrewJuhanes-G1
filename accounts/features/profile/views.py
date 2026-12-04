@@ -2,7 +2,6 @@ from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.db import transaction
 from django.core.cache import cache
-from decimal import Decimal
 from django.urls import reverse_lazy
 from django.views.generic.edit import UpdateView
 
@@ -40,12 +39,9 @@ class ProfileUpdateView(LoginRequiredMixin, UpdateView):
                 tank, _ = MemberTank.objects.get_or_create(user=self.request.user)
                 tank = MemberTank.objects.select_for_update().get(pk=tank.pk)
                 redirect_to_dashboard = not tank.setup_complete
-                capacity_by_size = {
-                    MemberTank.TankSize.SMALL: Decimal("7.00"),
-                    MemberTank.TankSize.MEDIUM: Decimal("22.00"),
-                    MemberTank.TankSize.LARGE: Decimal("50.00"),
-                }
-                new_capacity = capacity_by_size[form.cleaned_data["tank_size"]]
+                new_capacity = MemberTank.capacity_for_size(
+                    form.cleaned_data["tank_size"]
+                )
                 if not tank.setup_complete:
                     tank.remaining_kg = new_capacity
                 else:

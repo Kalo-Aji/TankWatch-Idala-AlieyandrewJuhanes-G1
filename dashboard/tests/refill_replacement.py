@@ -130,8 +130,8 @@ class MemberSupplyRequestTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'id="low-lpg-alert"')
-        self.assertContains(response, "Request Refill")
-        self.assertContains(response, "Request Replacement")
+        self.assertContains(response, "Order Refill")
+        self.assertContains(response, "Order Replacement")
         self.assertContains(response, "Acknowledge")
 
     def test_low_lpg_alert_is_hidden_above_15_percent(self):
@@ -203,6 +203,68 @@ class MemberSupplyRequestTests(TestCase):
         self.assertEqual(supply_request.tank_size, MemberTank.TankSize.SMALL)
         self.assertEqual(supply_request.lpg_brand, MemberTank.LPGBrand.PETRON_GASUL)
         self.assertEqual(supply_request.status, LPGSupplyRequest.Status.PROCESSING)
+        self.assertEqual(supply_request.estimated_total, Decimal("1000.00"))
+
+    def test_replacement_order_saves_brand_and_size_purchase_price(self):
+        self._create_tank(remaining="2.00", capacity="14.20")
+
+        self.client.post(
+            self.request_url,
+            self._supply_request_payload(
+                LPGSupplyRequest.RequestType.REPLACEMENT,
+                tank_size=MemberTank.TankSize.MEDIUM,
+                lpg_brand=MemberTank.LPGBrand.SOLANE,
+            ),
+        )
+
+        supply_request = LPGSupplyRequest.objects.get()
+        self.assertEqual(supply_request.estimated_total, Decimal("2550.00"))
+
+    def test_member_order_details_show_price_quantity_brand_and_status(self):
+        order = LPGSupplyRequest.objects.create(
+            user=self.member,
+            request_type=LPGSupplyRequest.RequestType.REFILL,
+            tank_size=MemberTank.TankSize.SMALL,
+            lpg_brand=MemberTank.LPGBrand.PETRON_GASUL,
+            estimated_total=Decimal("1000.00"),
+        )
+
+        response = self.client.get(
+            reverse("member_order_detail", kwargs={"pk": order.pk})
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "₱1,000.00")
+        self.assertContains(response, "7 kg")
+        self.assertContains(response, "Petron Gasul")
+        self.assertContains(response, "Processing")
+        self.assertContains(response, "Cancel Order")
+        self.assertContains(response, "confirm(")
+
+    def test_member_cannot_cancel_delivering_or_delivered_orders(self):
+        for status in (
+            LPGSupplyRequest.Status.DELIVERING,
+            LPGSupplyRequest.Status.DELIVERED,
+        ):
+            with self.subTest(status=status):
+                order = LPGSupplyRequest.objects.create(
+                    user=self.member,
+                    request_type=LPGSupplyRequest.RequestType.REFILL,
+                    tank_size=MemberTank.TankSize.SMALL,
+                    lpg_brand=MemberTank.LPGBrand.PETRON_GASUL,
+                    status=status,
+                )
+
+                response = self.client.post(
+                    reverse("member_order_delete", kwargs={"pk": order.pk})
+                )
+
+                self.assertRedirects(
+                    response,
+                    reverse("member_order_detail", kwargs={"pk": order.pk}),
+                    fetch_redirect_response=False,
+                )
+                self.assertTrue(LPGSupplyRequest.objects.filter(pk=order.pk).exists())
 
     def test_supply_request_requires_a_completed_tank_setup(self):
         response = self.client.post(
@@ -369,11 +431,16 @@ class MemberSupplyRequestTests(TestCase):
         self.assertEqual(response.status_code, 405)
         self.assertFalse(LPGSupplyRequest.objects.exists())
 
-    def test_member_dashboard_shows_only_own_supply_requests(self):
+    def test_member_dashboard_shows_only_own_undelivered_supply_requests(self):
         self._create_tank(remaining="2.00", capacity="14.20")
-        LPGSupplyRequest.objects.create(
+        delivered = LPGSupplyRequest.objects.create(
             user=self.member,
             request_type=LPGSupplyRequest.RequestType.REPLACEMENT,
+            status=LPGSupplyRequest.Status.DELIVERED,
+        )
+        active = LPGSupplyRequest.objects.create(
+            user=self.member,
+            request_type=LPGSupplyRequest.RequestType.REFILL,
         )
         LPGSupplyRequest.objects.create(
             user=self.other_member,
@@ -382,12 +449,51 @@ class MemberSupplyRequestTests(TestCase):
 
         response = self.client.get(self.member_dashboard_url)
 
-        self.assertContains(response, "Cylinder replacement")
-        self.assertNotContains(response, "Your refill request")
+        self.assertContains(
+            response,
+            reverse("member_order_detail", kwargs={"pk": active.pk}),
+        )
+        self.assertNotContains(
+            response,
+            reverse("member_order_detail", kwargs={"pk": delivered.pk}),
+        )
         self.assertEqual(
             list(response.context["lpg_supply_requests"]),
-            list(LPGSupplyRequest.objects.filter(user=self.member)),
+            list(
+                LPGSupplyRequest.objects.filter(user=self.member).exclude(
+                    status=LPGSupplyRequest.Status.DELIVERED
+                )
+            ),
         )
+        self.assertIn(active, response.context["lpg_supply_requests"])
+        self.assertNotIn(delivered, response.context["lpg_supply_requests"])
+
+    def test_order_history_contains_only_delivered_member_orders(self):
+        self._create_tank(remaining="2.00", capacity="14.20")
+        delivered = LPGSupplyRequest.objects.create(
+            user=self.member,
+            request_type=LPGSupplyRequest.RequestType.REFILL,
+            status=LPGSupplyRequest.Status.DELIVERED,
+        )
+        LPGSupplyRequest.objects.create(
+            user=self.member,
+            request_type=LPGSupplyRequest.RequestType.REPLACEMENT,
+            status=LPGSupplyRequest.Status.DELIVERING,
+        )
+        LPGSupplyRequest.objects.create(
+            user=self.other_member,
+            request_type=LPGSupplyRequest.RequestType.REFILL,
+            status=LPGSupplyRequest.Status.DELIVERED,
+        )
+
+        response = self.client.get(
+            reverse("member_order_history")
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "#{}".format(delivered.pk))
+        self.assertContains(response, "Delivered")
+        self.assertNotContains(response, "Cylinder replacement")
 
     def test_supply_request_requires_csrf_token(self):
         self._create_tank(remaining="2.00", capacity="14.20")

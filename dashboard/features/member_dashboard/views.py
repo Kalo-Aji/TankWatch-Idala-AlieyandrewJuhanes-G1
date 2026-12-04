@@ -22,6 +22,7 @@ from dashboard.features.member_dashboard.models import (
     LPGSupplyRequest,
     MemberTank,
 )
+from dashboard.pricing import estimate_order_price
 from dashboard.features.shared.access import RoleRequiredMixin
 
 
@@ -55,7 +56,7 @@ class MemberDashboardView(RoleRequiredMixin, TemplateView):
         context["consumption_form"] = consumption_form
         context["lpg_supply_requests"] = LPGSupplyRequest.objects.filter(
             user=self.request.user
-        )[:5]
+        ).exclude(status=LPGSupplyRequest.Status.DELIVERED)[:5]
         context["has_processing_supply_request"] = LPGSupplyRequest.objects.filter(
             user=self.request.user,
             status=LPGSupplyRequest.Status.PROCESSING,
@@ -229,6 +230,11 @@ class LPGSupplyRequestView(RoleRequiredMixin, View):
                 request_type=form.cleaned_data["request_type"],
                 tank_size=form.cleaned_data["tank_size"],
                 lpg_brand=form.cleaned_data["lpg_brand"],
+                estimated_total=estimate_order_price(
+                    form.cleaned_data["request_type"],
+                    form.cleaned_data["lpg_brand"],
+                    form.cleaned_data["tank_size"],
+                ),
             )
 
         messages.success(
@@ -238,16 +244,116 @@ class LPGSupplyRequestView(RoleRequiredMixin, View):
         return redirect("member_dashboard")
 
 
+class MemberOrderHistoryView(RoleRequiredMixin, TemplateView):
+    template_name = "dashboard/order_history.html"
+    allowed_roles = [CustomUser.Role.MEMBER, CustomUser.Role.STUDENT]
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["orders"] = LPGSupplyRequest.objects.filter(
+            user=self.request.user,
+            status=LPGSupplyRequest.Status.DELIVERED,
+        ).select_related("assigned_driver").order_by("-created_at")
+        return context
+
+
+class MemberOrderDetailView(RoleRequiredMixin, TemplateView):
+    template_name = "dashboard/order_detail.html"
+    allowed_roles = [CustomUser.Role.MEMBER, CustomUser.Role.STUDENT]
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        order = get_object_or_404(
+            LPGSupplyRequest.objects.select_related("assigned_driver"),
+            pk=self.kwargs["pk"],
+            user=self.request.user,
+        )
+        context["order"] = order
+        context["order_price"] = (
+            order.estimated_total
+            if order.estimated_total is not None
+            else estimate_order_price(
+                order.request_type,
+                order.lpg_brand,
+                order.tank_size,
+            )
+        )
+        context["order_price_display"] = format(context["order_price"], ",.2f")
+        context["order_quantity"] = (
+            "7 kg"
+            if order.tank_size == MemberTank.TankSize.SMALL
+            else f"{order.tank_size} kg"
+        )
+        if order.status == LPGSupplyRequest.Status.DELIVERED:
+            context["status_label"] = "Delivered"
+        elif order.status in {
+            LPGSupplyRequest.Status.ASSIGNED,
+            LPGSupplyRequest.Status.DELIVERING,
+        }:
+            context["status_label"] = "Ongoing"
+        else:
+            context["status_label"] = "Processing"
+        context["can_cancel_order"] = order.status not in {
+            LPGSupplyRequest.Status.DELIVERING,
+            LPGSupplyRequest.Status.DELIVERED,
+        }
+        return context
+
+
+class MemberOrderDeleteView(RoleRequiredMixin, View):
+    allowed_roles = [CustomUser.Role.MEMBER, CustomUser.Role.STUDENT]
+
+    def post(self, request, pk, *args, **kwargs):
+        with transaction.atomic():
+            order = get_object_or_404(
+                LPGSupplyRequest.objects.select_for_update(),
+                pk=pk,
+                user=request.user,
+            )
+            if order.status in {
+                LPGSupplyRequest.Status.DELIVERING,
+                LPGSupplyRequest.Status.DELIVERED,
+            }:
+                messages.error(
+                    request,
+                    "Orders that are delivering or delivered cannot be cancelled.",
+                )
+                return redirect("member_order_detail", pk=order.pk)
+            order.delete()
+
+        messages.success(request, "Your order was cancelled.")
+        return redirect("member_dashboard")
+
+
 @method_decorator(never_cache, name="dispatch")
 class MemberTankStatusView(RoleRequiredMixin, View):
     allowed_roles = [CustomUser.Role.MEMBER, CustomUser.Role.STUDENT]
 
     def get(self, request, *args, **kwargs):
-        tank, _ = MemberTank.objects.get_or_create(user=request.user)
+        with transaction.atomic():
+            tank, _ = MemberTank.objects.get_or_create(user=request.user)
+            tank = MemberTank.objects.select_for_update().get(pk=tank.pk)
+            delivered_orders = list(
+                LPGSupplyRequest.objects.select_for_update()
+                .filter(
+                    user=request.user,
+                    status=LPGSupplyRequest.Status.DELIVERED,
+                    delivery_notification_shown=False,
+                )
+                .values("id", "request_type")
+            )
+            if delivered_orders:
+                LPGSupplyRequest.objects.filter(
+                    id__in=[order["id"] for order in delivered_orders]
+                ).update(delivery_notification_shown=True)
+
         return JsonResponse(
             {
                 "level_percent": float(tank.level_percent),
                 "remaining_kg": f"{tank.remaining_kg:.2f}",
                 "capacity_kg": f"{tank.capacity_kg:.2f}",
+                "tank_size": tank.get_tank_size_display(),
+                "lpg_brand": tank.get_lpg_brand_display(),
+                "delivered_orders": delivered_orders,
             }
         )

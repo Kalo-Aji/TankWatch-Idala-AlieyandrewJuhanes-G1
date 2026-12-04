@@ -52,6 +52,30 @@ class RegistrationFeatureTests(TestCase):
             CustomUser.objects.filter(username="attemptedadmin").exists()
         )
 
+    def test_public_signup_rejects_supplier_role_submitted_directly(self):
+        response = self.client.post(
+            reverse("signup"),
+            {
+                "username": "attemptedsupplier",
+                "email": "attemptedsupplier@example.com",
+                "first_name": "Attempted",
+                "last_name": "Supplier",
+                "contact_number": "",
+                "role": CustomUser.Role.SUPPLIER,
+                "password1": "TankWatch-Test-2026!",
+                "password2": "TankWatch-Test-2026!",
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.context["form"].errors.as_data()["role"][0].code,
+            "invalid_choice",
+        )
+        self.assertFalse(
+            CustomUser.objects.filter(username="attemptedsupplier").exists()
+        )
+
 
 class RegistrationHardeningTests(TestCase):
     def setUp(self):
