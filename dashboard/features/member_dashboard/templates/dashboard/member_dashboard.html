@@ -3,6 +3,8 @@
 {% block title %}TankWatch{% endblock %}
 
 {% block content %}
+<div id="delivery-notification-container" class="toast-container position-fixed top-0 end-0 p-3" aria-live="assertive" aria-atomic="true"></div>
+
 {% if remaining_percent <= 15 and not has_processing_supply_request %}
 <div id="low-lpg-alert" class="modal fade" tabindex="-1" aria-labelledby="low-lpg-alert-title" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered">
@@ -23,10 +25,10 @@
       </div>
       <div class="modal-footer d-flex flex-wrap">
         <button class="btn btn-warning fw-bold text-dark" type="submit" form="supply-request-form" name="request_type" value="REFILL">
-          <i class="bi bi-truck me-1"></i>Request Refill
+          <i class="bi bi-truck me-1"></i>Order Refill
         </button>
         <button class="btn btn-outline-danger" type="submit" form="supply-request-form" name="request_type" value="REPLACEMENT">
-          <i class="bi bi-arrow-repeat me-1"></i>Request Replacement
+          <i class="bi bi-arrow-repeat me-1"></i>Order Replacement
         </button>
         <button type="button" class="btn btn-danger" data-bs-dismiss="modal">Acknowledge Alert</button>
       </div>
@@ -67,6 +69,9 @@
           <div class="col-md-7">
             <h5 class="fw-bold text-white mb-1">{{ assigned_tank }}</h5>
             <p class="text-secondary small mb-0">This simulated LPG tank and its consumption are saved separately for your account.</p>
+            <p id="tank-size-brand" class="text-secondary small mb-0">
+              {{ tank.get_tank_size_display }} — {{ tank.get_lpg_brand_display }}
+            </p>
           </div>
           <div class="col-md-5 text-md-end mt-2 mt-md-0">
             <span class="text-secondary small d-block">Current Tank Level</span>
@@ -221,15 +226,15 @@
         </div>
         <div class="col-md-2">
           <button class="btn btn-warning w-100 fw-bold text-dark" type="submit" name="request_type" value="REFILL">
-            <i class="bi bi-truck me-1"></i>Request Refill
+            <i class="bi bi-truck me-1"></i>Order Refill
           </button>
           {% if remaining_percent <= 15 and not has_processing_supply_request %}
             <button id="replacement-request-button" class="btn btn-outline-danger w-100 fw-bold mt-2" type="submit" name="request_type" value="REPLACEMENT">
-              <i class="bi bi-arrow-repeat me-1"></i>Request Replacement
+              <i class="bi bi-arrow-repeat me-1"></i>Order Replacement
             </button>
           {% else %}
             <button id="replacement-request-button" class="btn btn-outline-danger w-100 fw-bold mt-2" type="submit" name="request_type" value="REPLACEMENT" hidden>
-              <i class="bi bi-arrow-repeat me-1"></i>Request Replacement
+              <i class="bi bi-arrow-repeat me-1"></i>Order Replacement
             </button>
           {% endif %}
         </div>
@@ -245,21 +250,22 @@
       <h5 class="fw-bold text-white mb-3"><i class="bi bi-receipt text-warning me-2"></i>Your Refill &amp; Replacement Requests</h5>
       <ul class="list-group list-group-flush">
         {% for supply_request in lpg_supply_requests %}
-        <li class="list-group-item bg-transparent text-light border-secondary border-opacity-25 d-flex justify-content-between">
+        <li class="list-group-item bg-transparent text-light border-secondary border-opacity-25 d-flex justify-content-between align-items-center gap-3">
           <span>
             {{ supply_request.get_request_type_display }}
             {% if supply_request.tank_size and supply_request.lpg_brand %}
               — {{ supply_request.get_tank_size_display }} {{ supply_request.get_lpg_brand_display }}
             {% endif %}
           </span>
-          <span class="text-end">
+          <div class="text-end">
             <span class="badge bg-info text-dark">{{ supply_request.get_status_display }}</span>
             <span class="text-secondary d-block">{{ supply_request.created_at|date:"M d, Y - H:i" }}</span>
-          </span>
+          </div>
+          <a class="btn btn-outline-light btn-sm text-nowrap" href="{% url 'member_order_detail' supply_request.pk %}">Order Details</a>
         </li>
         {% endfor %}
       </ul>
-      <p class="text-secondary small mt-3 mb-0">Requests are marked as processing in TankWatch. This demonstration does not send them to a supplier.</p>
+      <p class="text-secondary small mt-3 mb-0">View order details for pricing, delivery status, or cancellation options.</p>
     </div>
   </div>
 </div>
@@ -288,6 +294,34 @@
     const lowLpgPercent = document.getElementById("low-lpg-percent");
     let lowLpgModal = null;
     let hasShownLowLpgAlert = false;
+
+    const showDeliveredOrderNotifications = (orders, tankData) => {
+      if (!Array.isArray(orders) || orders.length === 0) return;
+
+      const container = document.getElementById("delivery-notification-container");
+      orders.forEach((order) => {
+        const orderType = order.request_type === "REFILL"
+          ? "refill"
+          : "replacement";
+        const toast = document.createElement("div");
+        toast.className = "toast text-bg-success border-0 mb-2";
+        toast.setAttribute("role", "status");
+        toast.innerHTML = `
+          <div class="d-flex">
+            <div class="toast-body"></div>
+            <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+          </div>`;
+        toast.querySelector(".toast-body").textContent =
+          `Your LPG ${orderType} order #${order.id} has been delivered. Tank: ${tankData.remaining_kg} kg of ${tankData.capacity_kg} kg; ${tankData.lpg_brand}.`;
+        container.appendChild(toast);
+        if (window.bootstrap) {
+          bootstrap.Toast.getOrCreateInstance(toast, { delay: 10000 }).show();
+        } else {
+          window.alert(toast.querySelector(".toast-body").textContent);
+          toast.remove();
+        }
+      });
+    };
 
     const updateLowLpgAlert = (percent, remainingKg) => {
       if (percent <= 15 && !hasProcessingSupplyRequest) {
@@ -318,10 +352,10 @@
                 </div>
                 <div class="modal-footer">
                   <button class="btn btn-warning fw-bold text-dark" type="submit" form="supply-request-form" name="request_type" value="REFILL">
-                    <i class="bi bi-truck me-1"></i>Request Refill
+                    <i class="bi bi-truck me-1"></i>Order Refill
                   </button>
                   <button class="btn btn-outline-danger" type="submit" form="supply-request-form" name="request_type" value="REPLACEMENT">
-                    <i class="bi bi-arrow-repeat me-1"></i>Request Replacement
+                    <i class="bi bi-arrow-repeat me-1"></i>Order Replacement
                   </button>
                   <button type="button" class="btn btn-danger" data-bs-dismiss="modal">Acknowledge Alert</button>
                 </div>
@@ -370,6 +404,7 @@
         if (![percent, remainingKg, capacityKg].every(Number.isFinite)) {
           throw new Error("Status response contained invalid tank values");
         }
+        showDeliveredOrderNotifications(data.delivered_orders, data);
 
         const lowLevel = percent <= 15;
         const warningLevel = percent > 15 && percent <= 40;
@@ -379,6 +414,8 @@
         levelValue.classList.toggle("text-success", percent > 40);
         remainingValue.textContent = remainingKg.toFixed(2);
         capacityValue.textContent = capacityKg.toFixed(2);
+        document.getElementById("tank-size-brand").textContent =
+          `${data.tank_size} — ${data.lpg_brand}`;
         progress.setAttribute("aria-valuenow", percent.toFixed(0));
         progressBar.style.width = `${percent}%`;
         progressBar.classList.toggle("bg-danger", lowLevel);
