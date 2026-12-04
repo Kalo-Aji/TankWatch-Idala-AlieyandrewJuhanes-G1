@@ -1,3 +1,4 @@
+from django.db import IntegrityError, transaction
 from django.test import RequestFactory, TestCase
 from django.urls import reverse
 
@@ -58,14 +59,10 @@ class RoleDashboardHardeningTests(TestCase):
                 fetch_redirect_response=False,
             )
 
-    def test_invalid_role_is_denied_without_redirect_loop(self):
-        self.member.role = "UNKNOWN"
-        self.member.save(update_fields=["role"])
-        self.client.force_login(self.member)
-
-        response = self.client.get(reverse("dashboard_dispatch"))
-
-        self.assertEqual(response.status_code, 403)
+    def test_invalid_role_is_rejected_by_database(self):
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                CustomUser.objects.filter(pk=self.member.pk).update(role="UNKNOWN")
 
     def test_non_admin_cannot_access_admin_console(self):
         self.client.force_login(self.member)

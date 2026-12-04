@@ -292,6 +292,7 @@
     let lowLpgAlert = document.getElementById("low-lpg-alert");
     const lowLpgRemaining = document.getElementById("low-lpg-remaining");
     const lowLpgPercent = document.getElementById("low-lpg-percent");
+    const csrfToken = document.querySelector("[name=csrfmiddlewaretoken]")?.value;
     let lowLpgModal = null;
     let hasShownLowLpgAlert = false;
 
@@ -321,6 +322,28 @@
           toast.remove();
         }
       });
+    };
+
+    const acknowledgeDeliveredOrders = async (orders) => {
+      if (!Array.isArray(orders) || orders.length === 0) return;
+      if (!csrfToken) throw new Error("Missing CSRF token for order acknowledgement.");
+
+      const body = new URLSearchParams();
+      orders.forEach((order) => body.append("order_ids", String(order.id)));
+      const response = await fetch(simulation.dataset.statusUrl, {
+        method: "POST",
+        cache: "no-store",
+        credentials: "same-origin",
+        headers: {
+          "Accept": "application/json",
+          "Content-Type": "application/x-www-form-urlencoded",
+          "X-CSRFToken": csrfToken,
+        },
+        body,
+      });
+      if (!response.ok) {
+        throw new Error(`Order acknowledgement failed: ${response.status}`);
+      }
     };
 
     const updateLowLpgAlert = (percent, remainingKg) => {
@@ -405,6 +428,7 @@
           throw new Error("Status response contained invalid tank values");
         }
         showDeliveredOrderNotifications(data.delivered_orders, data);
+        await acknowledgeDeliveredOrders(data.delivered_orders);
 
         const lowLevel = percent <= 15;
         const warningLevel = percent > 15 && percent <= 40;

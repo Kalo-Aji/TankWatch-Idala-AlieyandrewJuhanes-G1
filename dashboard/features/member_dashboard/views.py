@@ -330,22 +330,14 @@ class MemberTankStatusView(RoleRequiredMixin, View):
     allowed_roles = [CustomUser.Role.MEMBER, CustomUser.Role.STUDENT]
 
     def get(self, request, *args, **kwargs):
-        with transaction.atomic():
-            tank, _ = MemberTank.objects.get_or_create(user=request.user)
-            tank = MemberTank.objects.select_for_update().get(pk=tank.pk)
-            delivered_orders = list(
-                LPGSupplyRequest.objects.select_for_update()
-                .filter(
-                    user=request.user,
-                    status=LPGSupplyRequest.Status.DELIVERED,
-                    delivery_notification_shown=False,
-                )
-                .values("id", "request_type")
-            )
-            if delivered_orders:
-                LPGSupplyRequest.objects.filter(
-                    id__in=[order["id"] for order in delivered_orders]
-                ).update(delivery_notification_shown=True)
+        tank = get_object_or_404(MemberTank, user=request.user)
+        delivered_orders = list(
+            LPGSupplyRequest.objects.filter(
+                user=request.user,
+                status=LPGSupplyRequest.Status.DELIVERED,
+                delivery_notification_shown=False,
+            ).values("id", "request_type")
+        )
 
         return JsonResponse(
             {
@@ -357,3 +349,21 @@ class MemberTankStatusView(RoleRequiredMixin, View):
                 "delivered_orders": delivered_orders,
             }
         )
+
+    def post(self, request, *args, **kwargs):
+        order_ids = request.POST.getlist("order_ids")
+        try:
+            order_ids = {int(order_id) for order_id in order_ids}
+        except ValueError:
+            return JsonResponse({"error": "Invalid order IDs."}, status=400)
+
+        if any(order_id <= 0 for order_id in order_ids):
+            return JsonResponse({"error": "Invalid order IDs."}, status=400)
+
+        acknowledged = LPGSupplyRequest.objects.filter(
+            pk__in=order_ids,
+            user=request.user,
+            status=LPGSupplyRequest.Status.DELIVERED,
+            delivery_notification_shown=False,
+        ).update(delivery_notification_shown=True)
+        return JsonResponse({"acknowledged": acknowledged})

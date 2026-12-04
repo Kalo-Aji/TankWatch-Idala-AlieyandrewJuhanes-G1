@@ -1,5 +1,6 @@
 from django.contrib.auth.models import AbstractUser
 from django.db import models
+from django.db.models.functions import Lower
 
 
 class CustomUser(AbstractUser):
@@ -30,6 +31,28 @@ class CustomUser(AbstractUser):
         blank=True,
         related_name="created_accounts",
     )
+
+    class Meta(AbstractUser.Meta):
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(
+                    role__in=[
+                        "ADMIN",
+                        "OPERATOR",
+                        "SUPPLIER",
+                        "DRIVER",
+                        "MEMBER",
+                        "STUDENT",
+                    ]
+                ),
+                name="custom_user_valid_role",
+            ),
+            models.UniqueConstraint(
+                Lower("email"),
+                condition=~models.Q(email=""),
+                name="custom_user_email_unique_ci",
+            ),
+        ]
 
     def is_administrator(self):
         return self.role == self.Role.ADMIN or self.is_superuser

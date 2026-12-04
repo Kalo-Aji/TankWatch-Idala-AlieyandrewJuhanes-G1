@@ -158,7 +158,7 @@
 
                 {% if account != user %}
                   <!-- Toggle Status Form Button -->
-                  <form method="post" action="{% url 'custom_admin:user_toggle_status' account.pk %}" class="d-inline m-0" onsubmit="return confirm('Change status for user @{{ account.username }}?');">
+                  <form method="post" action="{% url 'custom_admin:user_toggle_status' account.pk %}" class="d-inline m-0" onsubmit="return confirm('Change account status?');">
                     {% csrf_token %}
                     <button class="btn btn-outline-{% if account.is_active %}warning{% else %}success{% endif %}" type="submit" title="{% if account.is_active %}Suspend Account{% else %}Activate Account{% endif %}">
                       <i class="bi bi-{% if account.is_active %}pause-circle{% else %}play-circle{% endif %}"></i>
@@ -166,7 +166,7 @@
                   </form>
 
                   <!-- Delete Form Button -->
-                  <form method="post" action="{% url 'custom_admin:user_delete' account.pk %}" class="d-inline m-0" onsubmit="return confirm('Are you sure you want to PERMANENTLY delete user @{{ account.username }}? This cannot be undone.');">
+                  <form method="post" action="{% url 'custom_admin:user_delete' account.pk %}" class="d-inline m-0" onsubmit="return confirm('Permanently delete this user account? This cannot be undone.');">
                     {% csrf_token %}
                     <button class="btn btn-outline-danger" type="submit" title="Delete Account">
                       <i class="bi bi-trash3"></i>

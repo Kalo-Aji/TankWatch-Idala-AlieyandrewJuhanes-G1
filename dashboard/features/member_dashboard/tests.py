@@ -1,6 +1,6 @@
 from decimal import Decimal
 
-from django.test import TestCase
+from django.test import Client, TestCase
 from django.urls import reverse
 
 from accounts.models import CustomUser
@@ -242,6 +242,7 @@ class MemberConsumptionTests(TestCase):
         self.assertEqual(response["Cache-Control"], "max-age=0, no-cache, no-store, must-revalidate, private")
 
     def test_delivery_notification_is_returned_once_to_order_owner(self):
+        MemberTank.objects.get_or_create(user=self.user)
         order = LPGSupplyRequest.objects.create(
             user=self.user,
             request_type=LPGSupplyRequest.RequestType.REFILL,
@@ -249,15 +250,74 @@ class MemberConsumptionTests(TestCase):
         )
 
         response = self.client.get(reverse("member_tank_status"))
-
         self.assertEqual(
             response.json()["delivered_orders"],
             [{"id": order.pk, "request_type": LPGSupplyRequest.RequestType.REFILL}],
         )
+        repeated_response = self.client.get(reverse("member_tank_status"))
+        self.assertEqual(
+            repeated_response.json()["delivered_orders"],
+            [{"id": order.pk, "request_type": LPGSupplyRequest.RequestType.REFILL}],
+        )
+        order.refresh_from_db()
+        self.assertFalse(order.delivery_notification_shown)
+
+        acknowledgement = self.client.post(
+            reverse("member_tank_status"),
+            {"order_ids": [str(order.pk)]},
+        )
+        self.assertEqual(acknowledgement.status_code, 200)
+        self.assertEqual(acknowledgement.json(), {"acknowledged": 1})
         order.refresh_from_db()
         self.assertTrue(order.delivery_notification_shown)
         next_response = self.client.get(reverse("member_tank_status"))
         self.assertEqual(next_response.json()["delivered_orders"], [])
+
+    def test_member_cannot_acknowledge_another_users_delivery_notification(self):
+        other_user = CustomUser.objects.create_user(
+            username="other",
+            password="test-password",
+            role=CustomUser.Role.MEMBER,
+        )
+        order = LPGSupplyRequest.objects.create(
+            user=other_user,
+            request_type=LPGSupplyRequest.RequestType.REFILL,
+            status=LPGSupplyRequest.Status.DELIVERED,
+        )
+
+        response = self.client.post(
+            reverse("member_tank_status"),
+            {"order_ids": [str(order.pk)]},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"acknowledged": 0})
+        order.refresh_from_db()
+        self.assertFalse(order.delivery_notification_shown)
+
+    def test_tank_status_get_does_not_create_a_tank(self):
+        response = self.client.get(reverse("member_tank_status"))
+
+        self.assertEqual(response.status_code, 404)
+        self.assertFalse(MemberTank.objects.filter(user=self.user).exists())
+
+    def test_delivery_notification_acknowledgement_requires_csrf(self):
+        order = LPGSupplyRequest.objects.create(
+            user=self.user,
+            request_type=LPGSupplyRequest.RequestType.REFILL,
+            status=LPGSupplyRequest.Status.DELIVERED,
+        )
+        client = Client(enforce_csrf_checks=True)
+        client.force_login(self.user)
+
+        response = client.post(
+            reverse("member_tank_status"),
+            {"order_ids": [str(order.pk)]},
+        )
+
+        self.assertEqual(response.status_code, 403)
+        order.refresh_from_db()
+        self.assertFalse(order.delivery_notification_shown)
 
     def test_dashboard_contains_live_simulation_polling(self):
         response = self.client.get(self.url)

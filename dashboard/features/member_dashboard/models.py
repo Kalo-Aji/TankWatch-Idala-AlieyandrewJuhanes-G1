@@ -59,6 +59,22 @@ class MemberTank(models.Model):
                 ),
                 name="member_tank_level_within_capacity",
             ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(tank_size__in=["", "5-7", "22", "50"])
+                    & models.Q(
+                        lpg_brand__in=[
+                            "",
+                            "PETRON_GASUL",
+                            "SOLANE",
+                            "PRYCE_GAS",
+                            "PHOENIX_SUPER_LPG",
+                            "REGASCO",
+                        ]
+                    )
+                ),
+                name="member_tank_valid_choices",
+            ),
         ]
 
     def __str__(self):
@@ -94,6 +110,12 @@ class ConsumptionRecord(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(amount_kg__gt=0),
+                name="consumption_amount_positive",
+            ),
+        ]
 
     def __str__(self):
         return f"{self.amount_kg} kg consumed by {self.user.username}"
@@ -188,6 +210,14 @@ class LPGSupplyRequest(models.Model):
                     )
                 ),
                 name="lpg_request_valid_choices",
+            ),
+            models.UniqueConstraint(
+                fields=["assigned_driver"],
+                condition=models.Q(
+                    status__in=["ASSIGNED", "DELIVERING"],
+                    assigned_driver__isnull=False,
+                ),
+                name="one_active_order_per_driver",
             ),
         ]
 
