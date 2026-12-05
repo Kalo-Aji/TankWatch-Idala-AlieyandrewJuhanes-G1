@@ -9,9 +9,14 @@ from accounts.features.registration.tests import (
 )
 
 from django.core.cache import cache
+from django.db import IntegrityError, transaction
 from django.test import Client, TestCase
 from django.urls import reverse
 
+from accounts.features.user_management.forms import (
+    AdminUserCreationForm,
+    AdminUserEditForm,
+)
 from accounts.models import CustomUser
 from dashboard.features.member_dashboard.models import MemberTank
 
@@ -98,6 +103,65 @@ class ProfileHardeningTests(TestCase):
         self.assertFalse(self.user.is_staff)
         self.assertFalse(self.user.is_superuser)
         self.assertTrue(self.user.is_active)
+
+    def test_driver_cannot_change_supplier_through_profile_submission(self):
+        supplier = CustomUser.objects.create_user(
+            username="petron",
+            role=CustomUser.Role.SUPPLIER,
+        )
+        other_supplier = CustomUser.objects.create_user(
+            username="solane",
+            role=CustomUser.Role.SUPPLIER,
+        )
+        driver = CustomUser.objects.create_user(
+            username="driver",
+            role=CustomUser.Role.DRIVER,
+            created_by=supplier,
+        )
+        self.client.force_login(driver)
+
+        response = self.client.post(
+            self.profile_url,
+            self._valid_payload(
+                email="driver@example.com",
+                created_by=other_supplier.pk,
+            ),
+        )
+
+        self.assertRedirects(response, self.profile_url)
+        driver.refresh_from_db()
+        self.assertEqual(driver.created_by, supplier)
+
+    def test_admin_forms_do_not_create_or_promote_unassociated_drivers(self):
+        creation_form = AdminUserCreationForm(
+            data={
+                "username": "new-driver",
+                "email": "new-driver@example.com",
+                "first_name": "New",
+                "last_name": "Driver",
+                "contact_number": "",
+                "role": CustomUser.Role.DRIVER,
+                "password1": "Secure-Test-Password-2026!",
+                "password2": "Secure-Test-Password-2026!",
+            }
+        )
+        self.assertFalse(creation_form.is_valid())
+        self.assertIn("role", creation_form.errors)
+
+        edit_form = AdminUserEditForm(
+            data={
+                "username": self.user.username,
+                "email": self.user.email,
+                "first_name": self.user.first_name,
+                "last_name": self.user.last_name,
+                "contact_number": self.user.contact_number,
+                "role": CustomUser.Role.DRIVER,
+                "is_active": "on",
+            },
+            instance=self.user,
+        )
+        self.assertFalse(edit_form.is_valid())
+        self.assertIn("role", edit_form.errors)
 
     def test_profile_does_not_allow_targeting_another_users_id(self):
         self.client.force_login(self.user)
@@ -188,6 +252,23 @@ class ProfileHardeningTests(TestCase):
         self.assertEqual(response.status_code, 403)
         self.user.refresh_from_db()
         self.assertEqual(self.user.first_name, "Jane")
+
+    def test_database_rejects_case_insensitive_duplicate_emails(self):
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                CustomUser.objects.create_user(
+                    username="duplicate-email",
+                    email=self.user.email.upper(),
+                    password="Secure-Test-Password-2026!",
+                )
+
+    def test_database_rejects_invalid_user_roles(self):
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                CustomUser.objects.create_user(
+                    username="invalid-role",
+                    role="UNKNOWN",
+                )
 
 
 __all__ = [

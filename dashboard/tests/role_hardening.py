@@ -1,3 +1,4 @@
+from django.db import IntegrityError, transaction
 from django.test import RequestFactory, TestCase
 from django.urls import reverse
 
@@ -13,10 +14,16 @@ class RoleDashboardHardeningTests(TestCase):
             password="Secure-Test-Password-2026!",
             role=CustomUser.Role.ADMIN,
         )
-        self.operator = CustomUser.objects.create_user(
-            username="operator",
+        self.supplier = CustomUser.objects.create_user(
+            username="supplier",
             password="Secure-Test-Password-2026!",
-            role=CustomUser.Role.OPERATOR,
+            role=CustomUser.Role.SUPPLIER,
+        )
+        self.driver = CustomUser.objects.create_user(
+            username="driver",
+            password="Secure-Test-Password-2026!",
+            role=CustomUser.Role.DRIVER,
+            created_by=self.supplier,
         )
         self.member = CustomUser.objects.create_user(
             username="member",
@@ -31,7 +38,8 @@ class RoleDashboardHardeningTests(TestCase):
     def test_dashboard_dispatch_routes_users_by_role(self):
         cases = (
             (self.admin, "admin_dashboard"),
-            (self.operator, "operator_dashboard"),
+            (self.supplier, "supplier_dashboard"),
+            (self.driver, "driver_dashboard"),
             (self.member, "member_dashboard"),
         )
         for user, route_name in cases:
@@ -46,26 +54,33 @@ class RoleDashboardHardeningTests(TestCase):
 
     def test_users_cannot_access_another_roles_dashboard(self):
         self.client.force_login(self.member)
-        member_to_operator = self.client.get(reverse("operator_dashboard"))
         member_to_admin = self.client.get(reverse("admin_dashboard"))
-        self.client.force_login(self.operator)
-        operator_to_member = self.client.get(reverse("member_dashboard"))
+        member_to_supplier = self.client.get(reverse("supplier_dashboard"))
+        self.client.force_login(self.supplier)
+        supplier_to_member = self.client.get(reverse("member_dashboard"))
+        self.client.force_login(self.driver)
+        driver_to_supplier = self.client.get(reverse("supplier_dashboard"))
 
-        for response in (member_to_operator, member_to_admin, operator_to_member):
+        for response in (
+            member_to_admin,
+            member_to_supplier,
+            supplier_to_member,
+            driver_to_supplier,
+        ):
             self.assertRedirects(
                 response,
                 reverse("dashboard_dispatch"),
                 fetch_redirect_response=False,
             )
 
-    def test_invalid_role_is_denied_without_redirect_loop(self):
-        self.member.role = "UNKNOWN"
-        self.member.save(update_fields=["role"])
-        self.client.force_login(self.member)
-
-        response = self.client.get(reverse("dashboard_dispatch"))
-
-        self.assertEqual(response.status_code, 403)
+    def test_invalid_role_is_rejected_by_database(self):
+        for role in ("UNKNOWN", "OPERATOR", "STUDENT"):
+            with self.subTest(role=role):
+                with self.assertRaises(IntegrityError):
+                    with transaction.atomic():
+                        CustomUser.objects.filter(pk=self.member.pk).update(
+                            role=role
+                        )
 
     def test_non_admin_cannot_access_admin_console(self):
         self.client.force_login(self.member)
@@ -88,7 +103,7 @@ class RoleDashboardHardeningTests(TestCase):
                 "first_name": "Admin",
                 "last_name": "User",
                 "contact_number": "",
-                "role": CustomUser.Role.OPERATOR,
+                "role": CustomUser.Role.MEMBER,
             },
         )
 

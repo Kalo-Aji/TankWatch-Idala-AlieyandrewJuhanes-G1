@@ -1,6 +1,6 @@
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.http import HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect
 from django.shortcuts import render
@@ -35,10 +35,13 @@ class SupplierDashboardView(RoleRequiredMixin, TemplateView):
         context["drivers"] = drivers
         context["available_drivers"] = drivers.exclude(pk__in=busy_driver_ids)
         context["driver_count"] = context["drivers"].count()
-        context["orders"] = LPGSupplyRequest.objects.select_related(
+        all_orders = LPGSupplyRequest.objects.select_related(
             "user", "accepted_by", "assigned_driver"
+        )
+        context["orders"] = all_orders.exclude(
+            status=LPGSupplyRequest.Status.DELIVERED
         ).order_by("-created_at")
-        context["order_count"] = context["orders"].count()
+        context["order_count"] = all_orders.count()
         context["processing_order_count"] = LPGSupplyRequest.objects.filter(
             status__in=[
                 LPGSupplyRequest.Status.PROCESSING,
@@ -47,6 +50,18 @@ class SupplierDashboardView(RoleRequiredMixin, TemplateView):
                 LPGSupplyRequest.Status.DELIVERING,
             ]
         ).count()
+        return context
+
+
+class SupplierOrderHistoryView(RoleRequiredMixin, TemplateView):
+    template_name = "dashboard/supplier_order_history.html"
+    allowed_roles = [CustomUser.Role.SUPPLIER]
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["orders"] = LPGSupplyRequest.objects.filter(
+            status=LPGSupplyRequest.Status.DELIVERED
+        ).select_related("user", "assigned_driver").order_by("-created_at")
         return context
 
 
@@ -79,6 +94,12 @@ class DriverDashboardView(RoleRequiredMixin, TemplateView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
+        supplier = self.request.user.created_by
+        context["supplier_name"] = (
+            supplier.get_full_name().strip() or supplier.username
+            if supplier and supplier.role == CustomUser.Role.SUPPLIER
+            else None
+        )
         context["assigned_orders"] = LPGSupplyRequest.objects.filter(
             assigned_driver=self.request.user,
             status=LPGSupplyRequest.Status.ASSIGNED,
@@ -134,7 +155,23 @@ class SupplierAssignOrderView(RoleRequiredMixin, View):
                 return redirect("supplier_dashboard")
             order.assigned_driver = driver
             order.status = LPGSupplyRequest.Status.ASSIGNED
-            order.save(update_fields=["assigned_driver", "status"])
+            try:
+                with transaction.atomic():
+                    order.save(update_fields=["assigned_driver", "status"])
+            except IntegrityError:
+                if LPGSupplyRequest.objects.filter(
+                    assigned_driver=driver,
+                    status__in=[
+                        LPGSupplyRequest.Status.ASSIGNED,
+                        LPGSupplyRequest.Status.DELIVERING,
+                    ],
+                ).exclude(pk=order.pk).exists():
+                    messages.error(
+                        request,
+                        f"Driver @{driver.username} is already handling an order.",
+                    )
+                    return redirect("supplier_dashboard")
+                raise
         messages.success(
             request,
             f"Order #{order.pk} was assigned to @{driver.username}.",
@@ -209,8 +246,6 @@ class DashboardDispatchView(LoginRequiredMixin, View):
         user = request.user
         if user.is_administrator():
             return redirect("admin_dashboard")
-        if user.is_operator():
-            return redirect("operator_dashboard")
         if user.is_supplier():
             return redirect("supplier_dashboard")
         if user.is_driver():

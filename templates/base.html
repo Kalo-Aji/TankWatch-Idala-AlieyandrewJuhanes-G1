@@ -76,8 +76,12 @@
       background: linear-gradient(135deg, #7c3aed 0%, #6d28d9 100%);
       color: #fff;
     }
-    .badge-fuel-operator {
+    .badge-fuel-supplier {
       background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
+      color: #fff;
+    }
+    .badge-fuel-driver {
+      background: linear-gradient(135deg, #475569 0%, #334155 100%);
       color: #fff;
     }
     .badge-fuel-member {
@@ -238,10 +242,10 @@
                   <i class="bi bi-clock-history me-1"></i> Order History
                 </a>
               </li>
-            {% elif user.is_operator %}
+            {% elif user.is_supplier %}
               <li class="nav-item">
-                <a class="nav-link text-info fw-semibold" href="{% url 'operator_dashboard' %}">
-                  <i class="bi bi-broadcast text-info me-1"></i> Tank Telemetry & Ullage
+                <a class="nav-link text-warning fw-semibold" href="{% url 'supplier_order_history' %}">
+                  <i class="bi bi-clock-history me-1"></i> Order History
                 </a>
               </li>
             {% endif %}
@@ -251,7 +255,7 @@
         <div class="d-flex align-items-center gap-2">
           {% if user.is_authenticated %}
             <!-- Role Badge -->
-            <span class="badge rounded-pill px-3 py-2 fw-semibold {% if user.is_administrator %}badge-fuel-admin{% elif user.is_operator %}badge-fuel-operator{% else %}badge-fuel-member{% endif %}">
+            <span class="badge rounded-pill px-3 py-2 fw-semibold {% if user.is_administrator %}badge-fuel-admin{% elif user.is_supplier %}badge-fuel-supplier{% elif user.is_driver %}badge-fuel-driver{% else %}badge-fuel-member{% endif %}">
               <i class="bi bi-person-badge me-1"></i>{{ user.get_role_display|upper }}
             </span>
 

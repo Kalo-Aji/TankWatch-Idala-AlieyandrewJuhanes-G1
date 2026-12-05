@@ -83,13 +83,13 @@ class AdminConsoleFeatureTests(TestCase):
             password="TankWatch-Test-2026!",
             role=CustomUser.Role.MEMBER,
         )
-        operator = CustomUser.objects.create_user(
-            username="operator",
+        supplier = CustomUser.objects.create_user(
+            username="supplier",
             password="TankWatch-Test-2026!",
-            role=CustomUser.Role.OPERATOR,
+            role=CustomUser.Role.SUPPLIER,
         )
         MemberTank.objects.create(user=member, remaining_kg=Decimal("1.70"))
-        MemberTank.objects.create(user=operator, remaining_kg=Decimal("7.10"))
+        MemberTank.objects.create(user=supplier, remaining_kg=Decimal("7.10"))
 
         response = self.client.get(reverse("custom_admin:tank_status"))
 
@@ -101,7 +101,7 @@ class AdminConsoleFeatureTests(TestCase):
                     "user_id": member.pk,
                     "name": "client",
                     "username": "client",
-                    "role": "Member",
+                    "role": "Client / Member",
                     "level_percent": float(Decimal("1.70") / Decimal("14.20") * 100),
                     "remaining_kg": "1.70",
                     "capacity_kg": "14.20",
@@ -205,6 +205,51 @@ class AdminConsoleFeatureTests(TestCase):
         self.assertEqual(dashboard.status_code, 200)
         self.assertContains(dashboard, "Supplier Dashboard")
 
+    def test_supplier_dashboard_moves_delivered_orders_to_order_history(self):
+        supplier = CustomUser.objects.create_user(
+            username="supplier",
+            password="TankWatch-Test-2026!",
+            role=CustomUser.Role.SUPPLIER,
+        )
+        driver = CustomUser.objects.create_user(
+            username="driver",
+            password="TankWatch-Test-2026!",
+            role=CustomUser.Role.DRIVER,
+            created_by=supplier,
+        )
+        member = CustomUser.objects.create_user(
+            username="member",
+            password="TankWatch-Test-2026!",
+            role=CustomUser.Role.MEMBER,
+        )
+        active_order = LPGSupplyRequest.objects.create(
+            user=member,
+            request_type=LPGSupplyRequest.RequestType.REFILL,
+        )
+        delivered_order = LPGSupplyRequest.objects.create(
+            user=member,
+            request_type=LPGSupplyRequest.RequestType.REFILL,
+            status=LPGSupplyRequest.Status.DELIVERED,
+            assigned_driver=driver,
+        )
+        self.client.force_login(supplier)
+
+        dashboard = self.client.get(reverse("supplier_dashboard"))
+
+        self.assertContains(dashboard, "Order History")
+        self.assertIn(active_order, dashboard.context["orders"])
+        self.assertNotIn(delivered_order, dashboard.context["orders"])
+        self.assertEqual(dashboard.context["order_count"], 2)
+
+        history = self.client.get(reverse("supplier_order_history"))
+
+        self.assertEqual(history.status_code, 200)
+        self.assertContains(history, f"#{delivered_order.pk}")
+        self.assertContains(history, "Delivered")
+        self.assertContains(history, "@driver")
+        self.assertNotContains(history, f"<td>#{active_order.pk}</td>")
+        self.assertEqual(list(history.context["orders"]), [delivered_order])
+
     def test_supplier_can_create_driver_and_dashboard_shows_counts(self):
         supplier = CustomUser.objects.create_user(
             username="supplier",
@@ -266,6 +311,88 @@ class AdminConsoleFeatureTests(TestCase):
             reverse("driver_dashboard"),
             fetch_redirect_response=False,
         )
+
+    def test_driver_dashboard_shows_only_its_supplier_and_own_orders(self):
+        supplier = CustomUser.objects.create_user(
+            username="petron",
+            first_name="Petron",
+            role=CustomUser.Role.SUPPLIER,
+        )
+        other_supplier = CustomUser.objects.create_user(
+            username="solane",
+            first_name="Solane",
+            role=CustomUser.Role.SUPPLIER,
+        )
+        driver = CustomUser.objects.create_user(
+            username="petron-driver",
+            role=CustomUser.Role.DRIVER,
+            created_by=supplier,
+        )
+        other_driver = CustomUser.objects.create_user(
+            username="solane-driver",
+            role=CustomUser.Role.DRIVER,
+            created_by=other_supplier,
+        )
+        other_delivering_driver = CustomUser.objects.create_user(
+            username="solane-driver-2",
+            role=CustomUser.Role.DRIVER,
+            created_by=other_supplier,
+        )
+        member = CustomUser.objects.create_user(
+            username="member",
+            role=CustomUser.Role.MEMBER,
+        )
+        own_order = LPGSupplyRequest.objects.create(
+            user=member,
+            request_type=LPGSupplyRequest.RequestType.REFILL,
+            status=LPGSupplyRequest.Status.ASSIGNED,
+            assigned_driver=driver,
+        )
+        other_assigned_order = LPGSupplyRequest.objects.create(
+            user=member,
+            request_type=LPGSupplyRequest.RequestType.REFILL,
+            status=LPGSupplyRequest.Status.ASSIGNED,
+            assigned_driver=other_driver,
+        )
+        other_delivering_order = LPGSupplyRequest.objects.create(
+            user=member,
+            request_type=LPGSupplyRequest.RequestType.REFILL,
+            status=LPGSupplyRequest.Status.DELIVERING,
+            assigned_driver=other_delivering_driver,
+        )
+        self.client.force_login(driver)
+
+        response = self.client.get(
+            reverse("driver_dashboard"),
+            {"supplier": "Solane", "supplier_id": other_supplier.pk},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "PETRON DRIVER")
+        self.assertNotContains(response, "SOLANE DRIVER")
+        self.assertContains(response, f"Order #{own_order.pk}")
+        self.assertNotContains(response, f"Order #{other_assigned_order.pk}")
+        self.assertNotContains(response, f"Order #{other_delivering_order.pk}")
+        self.assertEqual(response.context["supplier_name"], "Petron")
+        self.assertEqual(list(response.context["assigned_orders"]), [own_order])
+        self.assertEqual(list(response.context["delivering_orders"]), [])
+
+        response = self.client.post(
+            reverse(
+                "driver_order_respond",
+                kwargs={"pk": other_assigned_order.pk},
+            ),
+            {"response": "accept"},
+        )
+        self.assertEqual(response.status_code, 404)
+
+        response = self.client.post(
+            reverse(
+                "driver_order_complete",
+                kwargs={"pk": other_delivering_order.pk},
+            )
+        )
+        self.assertEqual(response.status_code, 404)
 
     def test_supplier_assigns_order_to_selected_driver(self):
         supplier = CustomUser.objects.create_user(
@@ -587,14 +714,20 @@ class AdminConsoleFeatureTests(TestCase):
         self.assertEqual(tank.remaining_kg, Decimal("14.20"))
 
     def test_tank_level_adjustment_only_applies_to_members(self):
-        operator = CustomUser.objects.create_user(
-            username="operator",
+        supplier = CustomUser.objects.create_user(
+            username="supplier",
             password="TankWatch-Test-2026!",
-            role=CustomUser.Role.OPERATOR,
+            role=CustomUser.Role.SUPPLIER,
+        )
+        driver = CustomUser.objects.create_user(
+            username="driver",
+            password="TankWatch-Test-2026!",
+            role=CustomUser.Role.DRIVER,
+            created_by=supplier,
         )
 
         response = self.client.get(
-            reverse("custom_admin:user_tank_level", kwargs={"pk": operator.pk})
+            reverse("custom_admin:user_tank_level", kwargs={"pk": driver.pk})
         )
 
         self.assertEqual(response.status_code, 404)

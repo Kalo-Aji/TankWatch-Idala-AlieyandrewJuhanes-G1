@@ -3,6 +3,7 @@ from django.urls import path
 from dashboard.features.dashboard_dispatch.views import (
     DashboardDispatchView,
     SupplierDashboardView,
+    SupplierOrderHistoryView,
     SupplierAssignOrderView,
     SupplierDriverCreateView,
     DriverDashboardView,
@@ -17,6 +18,11 @@ urlpatterns = [
         "supplier-dashboard/",
         SupplierDashboardView.as_view(),
         name="supplier_dashboard",
+    ),
+    path(
+        "supplier-dashboard/order-history/",
+        SupplierOrderHistoryView.as_view(),
+        name="supplier_order_history",
     ),
     path(
         "supplier-dashboard/orders/<int:pk>/assign/",
