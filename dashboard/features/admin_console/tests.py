@@ -3,12 +3,15 @@ from decimal import Decimal
 from django.test import TestCase
 from django.urls import reverse
 
-from accounts.models import CustomUser
+from accounts.models import CustomUser, Supplier
 from dashboard.features.member_dashboard.models import LPGSupplyRequest, MemberTank
 
 
 class AdminConsoleFeatureTests(TestCase):
     def setUp(self):
+        self.supplier_record = Supplier.objects.create(
+            supplier_name="Test Supplier"
+        )
         admin = CustomUser.objects.create_user(
             username="admin",
             password="TankWatch-Test-2026!",
@@ -87,6 +90,7 @@ class AdminConsoleFeatureTests(TestCase):
             username="supplier",
             password="TankWatch-Test-2026!",
             role=CustomUser.Role.SUPPLIER,
+            supplier=self.supplier_record,
         )
         MemberTank.objects.create(user=member, remaining_kg=Decimal("1.70"))
         MemberTank.objects.create(user=supplier, remaining_kg=Decimal("7.10"))
@@ -176,6 +180,7 @@ class AdminConsoleFeatureTests(TestCase):
                 "last_name": "Supplier",
                 "contact_number": "",
                 "role": CustomUser.Role.SUPPLIER,
+                "supplier": self.supplier_record.pk,
                 "password1": "TankWatch-Test-2026!",
                 "password2": "TankWatch-Test-2026!",
             },
@@ -191,6 +196,7 @@ class AdminConsoleFeatureTests(TestCase):
             username="supplier",
             password="TankWatch-Test-2026!",
             role=CustomUser.Role.SUPPLIER,
+            supplier=self.supplier_record,
         )
         self.client.force_login(supplier)
 
@@ -210,12 +216,14 @@ class AdminConsoleFeatureTests(TestCase):
             username="supplier",
             password="TankWatch-Test-2026!",
             role=CustomUser.Role.SUPPLIER,
+            supplier=self.supplier_record,
         )
         driver = CustomUser.objects.create_user(
             username="driver",
             password="TankWatch-Test-2026!",
             role=CustomUser.Role.DRIVER,
             created_by=supplier,
+            supplier=self.supplier_record,
         )
         member = CustomUser.objects.create_user(
             username="member",
@@ -225,11 +233,13 @@ class AdminConsoleFeatureTests(TestCase):
         active_order = LPGSupplyRequest.objects.create(
             user=member,
             request_type=LPGSupplyRequest.RequestType.REFILL,
+            supplier=self.supplier_record,
         )
         delivered_order = LPGSupplyRequest.objects.create(
             user=member,
             request_type=LPGSupplyRequest.RequestType.REFILL,
             status=LPGSupplyRequest.Status.DELIVERED,
+            supplier=self.supplier_record,
             assigned_driver=driver,
         )
         self.client.force_login(supplier)
@@ -255,6 +265,7 @@ class AdminConsoleFeatureTests(TestCase):
             username="supplier",
             password="TankWatch-Test-2026!",
             role=CustomUser.Role.SUPPLIER,
+            supplier=self.supplier_record,
         )
         member = CustomUser.objects.create_user(
             username="member",
@@ -264,6 +275,7 @@ class AdminConsoleFeatureTests(TestCase):
         LPGSupplyRequest.objects.create(
             user=member,
             request_type=LPGSupplyRequest.RequestType.REFILL,
+            supplier=self.supplier_record,
         )
         self.client.force_login(supplier)
 
@@ -296,12 +308,14 @@ class AdminConsoleFeatureTests(TestCase):
             username="supplier",
             password="TankWatch-Test-2026!",
             role=CustomUser.Role.SUPPLIER,
+            supplier=self.supplier_record,
         )
         driver = CustomUser.objects.create_user(
             username="driver",
             password="TankWatch-Test-2026!",
             role=CustomUser.Role.DRIVER,
             created_by=supplier,
+            supplier=self.supplier_record,
         )
         self.client.force_login(driver)
 
@@ -313,30 +327,37 @@ class AdminConsoleFeatureTests(TestCase):
         )
 
     def test_driver_dashboard_shows_only_its_supplier_and_own_orders(self):
+        petron_supplier_record = Supplier.objects.get(supplier_name="Petron")
+        solane_supplier_record = Supplier.objects.get(supplier_name="Solane")
         supplier = CustomUser.objects.create_user(
             username="petron",
             first_name="Petron",
             role=CustomUser.Role.SUPPLIER,
+            supplier=petron_supplier_record,
         )
         other_supplier = CustomUser.objects.create_user(
             username="solane",
             first_name="Solane",
             role=CustomUser.Role.SUPPLIER,
+            supplier=solane_supplier_record,
         )
         driver = CustomUser.objects.create_user(
             username="petron-driver",
             role=CustomUser.Role.DRIVER,
             created_by=supplier,
+            supplier=petron_supplier_record,
         )
         other_driver = CustomUser.objects.create_user(
             username="solane-driver",
             role=CustomUser.Role.DRIVER,
             created_by=other_supplier,
+            supplier=solane_supplier_record,
         )
         other_delivering_driver = CustomUser.objects.create_user(
             username="solane-driver-2",
             role=CustomUser.Role.DRIVER,
             created_by=other_supplier,
+            supplier=solane_supplier_record,
         )
         member = CustomUser.objects.create_user(
             username="member",
@@ -346,18 +367,21 @@ class AdminConsoleFeatureTests(TestCase):
             user=member,
             request_type=LPGSupplyRequest.RequestType.REFILL,
             status=LPGSupplyRequest.Status.ASSIGNED,
+            supplier=petron_supplier_record,
             assigned_driver=driver,
         )
         other_assigned_order = LPGSupplyRequest.objects.create(
             user=member,
             request_type=LPGSupplyRequest.RequestType.REFILL,
             status=LPGSupplyRequest.Status.ASSIGNED,
+            supplier=solane_supplier_record,
             assigned_driver=other_driver,
         )
         other_delivering_order = LPGSupplyRequest.objects.create(
             user=member,
             request_type=LPGSupplyRequest.RequestType.REFILL,
             status=LPGSupplyRequest.Status.DELIVERING,
+            supplier=solane_supplier_record,
             assigned_driver=other_delivering_driver,
         )
         self.client.force_login(driver)
@@ -399,12 +423,14 @@ class AdminConsoleFeatureTests(TestCase):
             username="supplier",
             password="TankWatch-Test-2026!",
             role=CustomUser.Role.SUPPLIER,
+            supplier=self.supplier_record,
         )
         driver = CustomUser.objects.create_user(
             username="driver",
             password="TankWatch-Test-2026!",
             role=CustomUser.Role.DRIVER,
             created_by=supplier,
+            supplier=self.supplier_record,
         )
         member = CustomUser.objects.create_user(
             username="member",
@@ -414,6 +440,7 @@ class AdminConsoleFeatureTests(TestCase):
         order = LPGSupplyRequest.objects.create(
             user=member,
             request_type=LPGSupplyRequest.RequestType.REFILL,
+            supplier=self.supplier_record,
         )
         self.client.force_login(supplier)
 
@@ -436,12 +463,14 @@ class AdminConsoleFeatureTests(TestCase):
             username="supplier",
             password="TankWatch-Test-2026!",
             role=CustomUser.Role.SUPPLIER,
+            supplier=self.supplier_record,
         )
         driver = CustomUser.objects.create_user(
             username="driver",
             password="TankWatch-Test-2026!",
             role=CustomUser.Role.DRIVER,
             created_by=supplier,
+            supplier=self.supplier_record,
         )
         member = CustomUser.objects.create_user(
             username="member",
@@ -452,11 +481,13 @@ class AdminConsoleFeatureTests(TestCase):
             user=member,
             request_type=LPGSupplyRequest.RequestType.REFILL,
             status=LPGSupplyRequest.Status.ASSIGNED,
+            supplier=self.supplier_record,
             assigned_driver=driver,
         )
         available_order = LPGSupplyRequest.objects.create(
             user=member,
             request_type=LPGSupplyRequest.RequestType.REPLACEMENT,
+            supplier=self.supplier_record,
         )
         self.client.force_login(supplier)
 
@@ -477,12 +508,14 @@ class AdminConsoleFeatureTests(TestCase):
             username="supplier",
             password="TankWatch-Test-2026!",
             role=CustomUser.Role.SUPPLIER,
+            supplier=self.supplier_record,
         )
         driver = CustomUser.objects.create_user(
             username="driver",
             password="TankWatch-Test-2026!",
             role=CustomUser.Role.DRIVER,
             created_by=supplier,
+            supplier=self.supplier_record,
         )
         member = CustomUser.objects.create_user(
             username="member",
@@ -493,6 +526,7 @@ class AdminConsoleFeatureTests(TestCase):
             user=member,
             request_type=LPGSupplyRequest.RequestType.REFILL,
             status=LPGSupplyRequest.Status.ASSIGNED,
+            supplier=self.supplier_record,
             assigned_driver=driver,
         )
         self.client.force_login(driver)
@@ -512,12 +546,14 @@ class AdminConsoleFeatureTests(TestCase):
             username="supplier",
             password="TankWatch-Test-2026!",
             role=CustomUser.Role.SUPPLIER,
+            supplier=self.supplier_record,
         )
         driver = CustomUser.objects.create_user(
             username="driver",
             password="TankWatch-Test-2026!",
             role=CustomUser.Role.DRIVER,
             created_by=supplier,
+            supplier=self.supplier_record,
         )
         member = CustomUser.objects.create_user(
             username="member",
@@ -528,6 +564,7 @@ class AdminConsoleFeatureTests(TestCase):
             user=member,
             request_type=LPGSupplyRequest.RequestType.REFILL,
             status=LPGSupplyRequest.Status.ASSIGNED,
+            supplier=self.supplier_record,
             assigned_driver=driver,
         )
         self.client.force_login(driver)
@@ -547,12 +584,14 @@ class AdminConsoleFeatureTests(TestCase):
             username="supplier",
             password="TankWatch-Test-2026!",
             role=CustomUser.Role.SUPPLIER,
+            supplier=self.supplier_record,
         )
         driver = CustomUser.objects.create_user(
             username="driver",
             password="TankWatch-Test-2026!",
             role=CustomUser.Role.DRIVER,
             created_by=supplier,
+            supplier=self.supplier_record,
         )
         member = CustomUser.objects.create_user(
             username="member",
@@ -573,6 +612,7 @@ class AdminConsoleFeatureTests(TestCase):
             tank_size=MemberTank.TankSize.SMALL,
             lpg_brand=MemberTank.LPGBrand.SOLANE,
             status=LPGSupplyRequest.Status.DELIVERING,
+            supplier=self.supplier_record,
             assigned_driver=driver,
         )
         self.client.force_login(driver)
@@ -594,12 +634,14 @@ class AdminConsoleFeatureTests(TestCase):
             username="supplier",
             password="TankWatch-Test-2026!",
             role=CustomUser.Role.SUPPLIER,
+            supplier=self.supplier_record,
         )
         driver = CustomUser.objects.create_user(
             username="driver",
             password="TankWatch-Test-2026!",
             role=CustomUser.Role.DRIVER,
             created_by=supplier,
+            supplier=self.supplier_record,
         )
         member = CustomUser.objects.create_user(
             username="member",
@@ -620,6 +662,7 @@ class AdminConsoleFeatureTests(TestCase):
             tank_size=MemberTank.TankSize.MEDIUM,
             lpg_brand=MemberTank.LPGBrand.REGASCO,
             status=LPGSupplyRequest.Status.DELIVERING,
+            supplier=self.supplier_record,
             assigned_driver=driver,
         )
         self.client.force_login(driver)
@@ -686,6 +729,7 @@ class AdminConsoleFeatureTests(TestCase):
                 "capacity_kg": "14.20",
                 "tank_size": "",
                 "lpg_brand": "",
+                "supplier_name": "",
                 "delivered_orders": [],
             },
         )
@@ -718,12 +762,14 @@ class AdminConsoleFeatureTests(TestCase):
             username="supplier",
             password="TankWatch-Test-2026!",
             role=CustomUser.Role.SUPPLIER,
+            supplier=self.supplier_record,
         )
         driver = CustomUser.objects.create_user(
             username="driver",
             password="TankWatch-Test-2026!",
             role=CustomUser.Role.DRIVER,
             created_by=supplier,
+            supplier=self.supplier_record,
         )
 
         response = self.client.get(

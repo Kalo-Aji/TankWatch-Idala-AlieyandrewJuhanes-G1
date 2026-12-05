@@ -21,6 +21,7 @@
           <div>
             <h2 class="h5 fw-bold text-white mb-1">Order #{{ order.pk }} — {{ order.get_request_type_display }}</h2>
             <div class="text-secondary">{{ order.get_tank_size_display }} {{ order.get_lpg_brand_display }}</div>
+            {% if order.supplier %}<div class="small text-info">{{ order.supplier.supplier_name }}</div>{% endif %}
           </div>
           <div class="d-flex align-items-center gap-2">
             <span class="badge bg-success">Delivered</span>

@@ -1,0 +1,81 @@
+{% extends "admin_custom/base_admin.html" %}
+
+{% block title %}Supplier Management | TankWatch{% endblock %}
+
+{% block admin_content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+  <div>
+    <h2 class="fw-bold mb-1">Supplier Management</h2>
+    <p class="text-secondary small mb-0">Manage supplier records and review their linked accounts, drivers, products, and orders.</p>
+  </div>
+  <a class="btn btn-primary fw-semibold" href="{% url 'custom_admin:supplier_create' %}">
+    <i class="bi bi-plus-circle me-1"></i>Add Supplier
+  </a>
+</div>
+
+<div class="card card-elevated">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead>
+        <tr>
+          <th>Supplier</th>
+          <th>Status</th>
+          <th>Accounts</th>
+          <th>Drivers</th>
+          <th>Products</th>
+          <th>Orders</th>
+          <th class="text-end">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for supplier in suppliers %}
+          <tr>
+            <td>
+              <div class="d-flex align-items-center gap-3">
+                {% if supplier.supplier_logo_url %}
+                  <img src="{{ supplier.supplier_logo_url }}" alt="" class="rounded object-fit-contain bg-white p-1" style="width: 44px; height: 44px;">
+                {% else %}
+                  <span class="rounded bg-info-subtle text-info d-inline-flex align-items-center justify-content-center" style="width: 44px; height: 44px;">
+                    <i class="bi bi-building"></i>
+                  </span>
+                {% endif %}
+                <span class="fw-semibold">{{ supplier.supplier_name }}</span>
+              </div>
+            </td>
+            <td>
+              {% if supplier.is_active %}
+                <span class="badge bg-success-subtle text-success border border-success">Active</span>
+              {% else %}
+                <span class="badge bg-secondary-subtle text-secondary border border-secondary">Inactive</span>
+              {% endif %}
+            </td>
+            <td>{{ supplier.account_count }}</td>
+            <td>{{ supplier.driver_count }}</td>
+            <td>{{ supplier.product_count }}</td>
+            <td>{{ supplier.order_count }}</td>
+            <td class="text-end">
+              <div class="d-inline-flex gap-2">
+                <a class="btn btn-outline-secondary btn-sm" href="{% url 'custom_admin:supplier_edit' supplier.pk %}">
+                  <i class="bi bi-pencil-square me-1"></i>Edit
+                </a>
+                <form method="post" action="{% url 'custom_admin:supplier_toggle_status' supplier.pk %}">
+                  {% csrf_token %}
+                  <button class="btn btn-outline-{% if supplier.is_active %}warning{% else %}success{% endif %} btn-sm" type="submit">
+                    {% if supplier.is_active %}Deactivate{% else %}Activate{% endif %}
+                  </button>
+                </form>
+              </div>
+            </td>
+          </tr>
+        {% empty %}
+          <tr>
+            <td colspan="7" class="text-center text-secondary py-5">
+              No supplier records exist yet. Add one before creating supplier or driver accounts.
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

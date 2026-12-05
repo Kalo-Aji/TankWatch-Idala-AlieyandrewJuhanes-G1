@@ -3,7 +3,11 @@ from decimal import Decimal
 from django import forms
 from django.core.validators import MaxValueValidator
 
-from dashboard.features.member_dashboard.models import LPGSupplyRequest, MemberTank
+from dashboard.features.member_dashboard.models import (
+    LPGProduct,
+    LPGSupplyRequest,
+    MemberTank,
+)
 
 
 class GasConsumptionForm(forms.Form):
@@ -50,13 +54,32 @@ class LPGSupplyRequestForm(forms.Form):
         choices=LPGSupplyRequest.RequestType.choices,
         widget=forms.HiddenInput(),
     )
-    tank_size = forms.ChoiceField(
-        label="Tank size to order",
-        choices=MemberTank.TankSize.choices,
+    product = forms.ModelChoiceField(
+        queryset=LPGProduct.objects.none(),
+        label="LPG product",
         widget=forms.Select(attrs={"class": "form-select"}),
     )
-    lpg_brand = forms.ChoiceField(
-        label="Supplier / LPG brand",
-        choices=MemberTank.LPGBrand.choices,
-        widget=forms.Select(attrs={"class": "form-select"}),
-    )
+
+    def __init__(self, *args, current_tank=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.current_tank = current_tank
+        self.fields["product"].queryset = LPGProduct.objects.filter(
+            is_active=True,
+            supplier__is_active=True,
+        ).select_related("supplier")
+
+    def clean(self):
+        cleaned_data = super().clean()
+        request_type = cleaned_data.get("request_type")
+        product = cleaned_data.get("product")
+        if (
+            self.current_tank
+            and request_type == LPGSupplyRequest.RequestType.REFILL
+            and product
+            and product.tank_size != self.current_tank.tank_size
+        ):
+            self.add_error(
+                "product",
+                "Choose a product that matches your current tank size for a refill.",
+            )
+        return cleaned_data

@@ -6,7 +6,7 @@ from django.core.exceptions import ValidationError
 
 from accounts.features.shared.forms import add_bootstrap_classes
 from accounts.models import CustomUser
-from dashboard.features.member_dashboard.models import MemberTank
+from dashboard.features.member_dashboard.models import LPGProduct, MemberTank
 
 
 class ProfileUpdateForm(forms.ModelForm):
@@ -35,15 +35,10 @@ class ProfileUpdateForm(forms.ModelForm):
         required=False,
         label="Contact Number",
     )
-    tank_size = forms.ChoiceField(
-        choices=MemberTank.TankSize.choices,
+    product = forms.ModelChoiceField(
+        queryset=LPGProduct.objects.none(),
         required=True,
-        label="LPG Tank Size",
-    )
-    lpg_brand = forms.ChoiceField(
-        choices=MemberTank.LPGBrand.choices,
-        required=True,
-        label="LPG Brand",
+        label="LPG Product",
     )
 
     class Meta:
@@ -55,12 +50,23 @@ class ProfileUpdateForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         add_bootstrap_classes(self)
         if not self.instance.is_member():
-            self.fields["tank_size"].required = False
-            self.fields["lpg_brand"].required = False
-        tank = MemberTank.objects.filter(user=self.instance).first()
-        if tank:
-            self.fields["tank_size"].initial = tank.tank_size
-            self.fields["lpg_brand"].initial = tank.lpg_brand
+            self.fields.pop("product")
+            return
+
+        products = LPGProduct.objects.filter(
+            is_active=True,
+            supplier__is_active=True,
+        )
+        tank = MemberTank.objects.filter(user=self.instance).select_related(
+            "product"
+        ).first()
+        if tank and tank.product_id and not tank.product.is_active:
+            products = products | LPGProduct.objects.filter(pk=tank.product_id)
+        self.fields["product"].queryset = products.select_related(
+            "supplier"
+        ).distinct()
+        if tank and tank.product_id:
+            self.fields["product"].initial = tank.product_id
 
     def _attempt_cache_key(self):
         user_id = self.instance.pk or ""

@@ -1,12 +1,12 @@
 {% extends "base.html" %}
 
-{% block title %}Create Driver Account | TankWatch{% endblock %}
+{% block title %}{{ action_title|default:"Create Driver Account" }} | TankWatch{% endblock %}
 
 {% block content %}
 <div class="row justify-content-center">
   <div class="col-lg-7">
     <div class="card card-modern p-4 p-md-5">
-      <h1 class="h3 fw-bold text-white mb-4">Create Driver Account</h1>
+      <h1 class="h3 fw-bold text-white mb-4">{{ action_title|default:"Create Driver Account" }}</h1>
       <form method="post" novalidate>
         {% csrf_token %}
         {% for field in form %}
@@ -19,7 +19,7 @@
           </div>
         {% endfor %}
         <div class="d-flex gap-2">
-          <button class="btn btn-primary" type="submit">Create Driver</button>
+          <button class="btn btn-primary" type="submit">{% if object %}Save Driver{% else %}Create Driver{% endif %}</button>
           <a class="btn btn-outline-light" href="{% url 'supplier_dashboard' %}">Cancel</a>
         </div>
       </form>
