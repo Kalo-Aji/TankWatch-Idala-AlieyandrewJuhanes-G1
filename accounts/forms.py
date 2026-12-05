@@ -67,9 +67,8 @@ class CustomUserCreationForm(UserCreationForm):
         if allow_staff_roles:
             self.fields["role"].choices = [
                 (CustomUser.Role.MEMBER, "Client / Member"),
-                (CustomUser.Role.STUDENT, "Student / Member"),
-                (CustomUser.Role.OPERATOR, "Tank Operator / Staff"),
                 (CustomUser.Role.ADMIN, "System Administrator"),
+                (CustomUser.Role.SUPPLIER, "Supplier"),
             ]
         add_bootstrap_classes(self)
 

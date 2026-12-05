@@ -115,8 +115,6 @@
             <td>
               {% if account.role == "ADMIN" %}
                 <span class="badge badge-admin px-2 py-1"><i class="bi bi-shield-lock me-1"></i>Admin</span>
-              {% elif account.role == "OPERATOR" %}
-                <span class="badge badge-operator px-2 py-1"><i class="bi bi-activity me-1"></i>Operator</span>
               {% elif account.role == "SUPPLIER" %}
                 <span class="badge bg-info-subtle text-info border border-info px-2 py-1"><i class="bi bi-truck me-1"></i>Supplier</span>
               {% elif account.role == "DRIVER" %}
@@ -126,7 +124,7 @@
               {% endif %}
             </td>
             <td>
-              {% if account.role == "MEMBER" or account.role == "STUDENT" %}
+              {% if account.role == "MEMBER" %}
                 {% if account.member_tank %}
                   <span>{{ account.member_tank.level_percent|floatformat:1 }}%</span>
                 {% else %}
@@ -146,7 +144,7 @@
             <td class="small text-muted">{{ account.date_joined|date:"M d, Y" }}</td>
             <td class="text-end pe-3">
               <div class="btn-group btn-group-sm">
-                {% if account.role == "MEMBER" or account.role == "STUDENT" %}
+                {% if account.role == "MEMBER" %}
                   <a class="btn btn-outline-info" href="{% url 'custom_admin:user_tank_level' account.pk %}" title="Adjust LPG Simulation">
                     <i class="bi bi-speedometer2"></i>
                   </a>

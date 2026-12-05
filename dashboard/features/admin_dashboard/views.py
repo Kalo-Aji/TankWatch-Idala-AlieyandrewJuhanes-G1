@@ -17,14 +17,14 @@ class AdminDashboardView(RoleRequiredMixin, TemplateView):
         context["admin_count"] = all_users.filter(
             role=CustomUser.Role.ADMIN
         ).count()
-        context["operator_count"] = all_users.filter(
-            role=CustomUser.Role.OPERATOR
-        ).count()
         context["supplier_count"] = all_users.filter(
             role=CustomUser.Role.SUPPLIER
         ).count()
         context["member_count"] = all_users.filter(
-            role__in=[CustomUser.Role.MEMBER, CustomUser.Role.STUDENT]
+            role=CustomUser.Role.MEMBER
+        ).count()
+        context["driver_count"] = all_users.filter(
+            role=CustomUser.Role.DRIVER
         ).count()
         context["role_title"] = "System Administrator"
         return context

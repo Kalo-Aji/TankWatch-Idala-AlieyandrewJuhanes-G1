@@ -9,10 +9,8 @@ class AdminUserCreationForm(CustomUserCreationForm):
     role = forms.ChoiceField(
         choices=[
             (CustomUser.Role.MEMBER, "Client / Member"),
-            (CustomUser.Role.OPERATOR, "Tank Operator / Staff"),
-            (CustomUser.Role.SUPPLIER, "Supplier"),
-            (CustomUser.Role.DRIVER, "Driver"),
             (CustomUser.Role.ADMIN, "System Administrator"),
+            (CustomUser.Role.SUPPLIER, "Supplier"),
         ],
         initial=CustomUser.Role.MEMBER,
         label="Account Role",
@@ -49,6 +47,16 @@ class AdminUserEditForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         add_bootstrap_classes(self)
+
+    def clean_role(self):
+        role = self.cleaned_data["role"]
+        if role == CustomUser.Role.DRIVER:
+            supplier = self.instance.created_by
+            if supplier is None or supplier.role != CustomUser.Role.SUPPLIER:
+                raise forms.ValidationError(
+                    "Create driver accounts from a supplier account."
+                )
+        return role
 
     def clean_email(self):
         email = self.cleaned_data.get("email", "").strip().lower()

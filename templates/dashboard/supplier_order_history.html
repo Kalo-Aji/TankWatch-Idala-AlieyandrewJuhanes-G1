@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+
+{% block title %}Supplier Order History | TankWatch{% endblock %}
+
+{% block content %}
+<div class="card card-modern p-4 mb-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+    <div>
+      <h1 class="h3 fw-bold text-white mb-1">Supplier Order History</h1>
+      <p class="text-secondary mb-0">Delivered LPG orders.</p>
+    </div>
+    <a class="btn btn-outline-light" href="{% url 'supplier_dashboard' %}">Back to dashboard</a>
+  </div>
+</div>
+
+<div class="card card-modern p-4">
+  <div class="table-responsive">
+    <table class="table table-dark table-hover align-middle mb-0">
+      <thead>
+        <tr>
+          <th scope="col">Order</th>
+          <th scope="col">Customer</th>
+          <th scope="col">Details</th>
+          <th scope="col">Status</th>
+          <th scope="col">Driver</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for order in orders %}
+          <tr>
+            <td>#{{ order.pk }}</td>
+            <td>@{{ order.user.username }}</td>
+            <td>{{ order.get_request_type_display }} — {{ order.get_tank_size_display }} — {{ order.get_lpg_brand_display }}</td>
+            <td><span class="badge bg-success">{{ order.get_status_display }}</span></td>
+            <td>{% if order.assigned_driver %}@{{ order.assigned_driver.username }}{% else %}Not assigned{% endif %}</td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="5" class="text-secondary">No delivered orders in your history yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

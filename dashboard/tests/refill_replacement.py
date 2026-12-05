@@ -22,11 +22,11 @@ class MemberSupplyRequestTests(TestCase):
             password="Secure-Test-Password-2026!",
             role=CustomUser.Role.MEMBER,
         )
-        self.operator = CustomUser.objects.create_user(
-            username="operator",
-            email="operator@example.com",
+        self.supplier = CustomUser.objects.create_user(
+            username="supplier",
+            email="supplier@example.com",
             password="Secure-Test-Password-2026!",
-            role=CustomUser.Role.OPERATOR,
+            role=CustomUser.Role.SUPPLIER,
         )
         self.admin = CustomUser.objects.create_superuser(
             username="admin",
@@ -130,8 +130,8 @@ class MemberSupplyRequestTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'id="low-lpg-alert"')
-        self.assertContains(response, "Order Refill")
-        self.assertContains(response, "Order Replacement")
+        self.assertContains(response, "</i>Order")
+        self.assertNotContains(response, "Order Replacement")
         self.assertContains(response, "Acknowledge")
 
     def test_low_lpg_alert_is_hidden_above_15_percent(self):
@@ -326,16 +326,11 @@ class MemberSupplyRequestTests(TestCase):
                 )
 
     def test_database_prevents_double_booking_a_driver(self):
-        supplier = CustomUser.objects.create_user(
-            username="supplier",
-            password="Secure-Test-Password-2026!",
-            role=CustomUser.Role.SUPPLIER,
-        )
         driver = CustomUser.objects.create_user(
             username="driver",
             password="Secure-Test-Password-2026!",
             role=CustomUser.Role.DRIVER,
-            created_by=supplier,
+            created_by=self.supplier,
         )
         LPGSupplyRequest.objects.create(
             user=self.member,
@@ -353,7 +348,7 @@ class MemberSupplyRequestTests(TestCase):
                     assigned_driver=driver,
                 )
 
-    def test_processing_refill_suppresses_low_lpg_alert(self):
+    def test_processing_refill_suppresses_low_lpg_alert_and_notifies_once(self):
         self._create_tank(remaining="2.00", capacity="14.20")
 
         self.client.post(
@@ -364,7 +359,12 @@ class MemberSupplyRequestTests(TestCase):
 
         self.assertNotContains(response, 'id="low-lpg-alert"')
         self.assertContains(response, "Processing")
-        self.assertContains(response, "is now processing in TankWatch")
+        notification = "Your order has been placed successfully."
+        self.assertContains(response, notification)
+        self.assertEqual(response.content.decode().count(notification), 1)
+
+        response = self.client.get(self.member_dashboard_url)
+        self.assertNotContains(response, notification)
 
     def test_member_can_choose_order_size_and_brand(self):
         self._create_tank(remaining="2.00", capacity="14.20")
@@ -454,12 +454,12 @@ class MemberSupplyRequestTests(TestCase):
         )
         self.assertEqual(anonymous_response.status_code, 302)
 
-        self.client.force_login(self.operator)
-        operator_response = self.client.post(
+        self.client.force_login(self.supplier)
+        supplier_response = self.client.post(
             self.request_url,
             self._supply_request_payload(LPGSupplyRequest.RequestType.REFILL),
         )
-        self.assertEqual(operator_response.status_code, 302)
+        self.assertEqual(supplier_response.status_code, 302)
         self.client.force_login(self.admin)
         admin_response = self.client.post(
             self.request_url,
@@ -537,7 +537,7 @@ class MemberSupplyRequestTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "#{}".format(delivered.pk))
-        self.assertContains(response, "Delivered")
+        self.assertContains(response, 'class="badge bg-success">Delivered</span>')
         self.assertNotContains(response, "Cylinder replacement")
 
     def test_supply_request_requires_csrf_token(self):

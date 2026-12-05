@@ -30,6 +30,23 @@ class MemberConsumptionTests(TestCase):
         self.assertEqual(tank.remaining_kg, Decimal("14.20"))
         self.assertContains(response, "100.0% Full")
 
+    def test_supply_requests_show_status_in_a_separate_color_coded_column(self):
+        for status in (
+            LPGSupplyRequest.Status.PROCESSING,
+            LPGSupplyRequest.Status.DELIVERING,
+        ):
+            LPGSupplyRequest.objects.create(
+                user=self.user,
+                request_type=LPGSupplyRequest.RequestType.REFILL,
+                status=status,
+            )
+
+        response = self.client.get(self.url)
+
+        self.assertContains(response, '<th scope="col">Status</th>')
+        self.assertContains(response, 'class="badge bg-danger">Processing</span>')
+        self.assertContains(response, 'class="badge bg-warning text-dark">Delivering</span>')
+
     def test_consumption_reduces_balance_and_updates_percentage(self):
         response = self.client.post(self.url, {"amount_kg": "2"})
 
@@ -152,16 +169,16 @@ class MemberConsumptionTests(TestCase):
         self.assertTrue(ConsumptionRecord.objects.filter(pk=record.pk).exists())
 
     def test_only_member_roles_can_manage_consumption_records(self):
-        operator = CustomUser.objects.create_user(
-            username="operator",
+        supplier = CustomUser.objects.create_user(
+            username="supplier",
             password="TankWatch-Test-2026!",
-            role=CustomUser.Role.OPERATOR,
+            role=CustomUser.Role.SUPPLIER,
         )
         record = ConsumptionRecord.objects.create(
-            user=operator,
+            user=supplier,
             amount_kg=Decimal("2.00"),
         )
-        self.client.force_login(operator)
+        self.client.force_login(supplier)
 
         edit_response = self.client.get(
             reverse("consumption_edit", kwargs={"pk": record.pk})

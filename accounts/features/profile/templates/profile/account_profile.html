@@ -17,10 +17,12 @@
         <div>
           {% if user.role == "ADMIN" %}
             <span class="badge badge-fuel-admin px-3 py-2 rounded-pill"><i class="bi bi-shield-lock me-1"></i>Station Administrator</span>
-          {% elif user.role == "OPERATOR" %}
-            <span class="badge badge-fuel-operator px-3 py-2 rounded-pill"><i class="bi bi-broadcast me-1"></i>Fuel Yard Operator</span>
+          {% elif user.is_supplier %}
+            <span class="badge badge-fuel-supplier px-3 py-2 rounded-pill"><i class="bi bi-truck me-1"></i>Supplier</span>
+          {% elif user.is_driver %}
+            <span class="badge badge-fuel-driver px-3 py-2 rounded-pill"><i class="bi bi-person-badge me-1"></i>Driver</span>
           {% else %}
-            <span class="badge badge-fuel-member px-3 py-2 rounded-pill"><i class="bi bi-person me-1"></i>Commercial Fleet Client</span>
+            <span class="badge badge-fuel-member px-3 py-2 rounded-pill"><i class="bi bi-person me-1"></i>Client / Member</span>
           {% endif %}
         </div>
       </div>
