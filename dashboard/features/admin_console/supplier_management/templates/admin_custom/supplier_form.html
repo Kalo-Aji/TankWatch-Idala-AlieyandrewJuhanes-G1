@@ -1,0 +1,53 @@
+{% extends "admin_custom/base_admin.html" %}
+
+{% block title %}{{ action_title }} | TankWatch{% endblock %}
+
+{% block admin_content %}
+<div class="row justify-content-center">
+  <div class="col-lg-8">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+      <div>
+        <h2 class="fw-bold mb-1">{{ action_title }}</h2>
+        <p class="text-secondary small mb-0">Supplier names are unique and can be assigned to accounts and LPG products.</p>
+      </div>
+      <a class="btn btn-outline-secondary btn-sm" href="{% url 'custom_admin:supplier_list' %}">
+        <i class="bi bi-arrow-left me-1"></i>Back to Suppliers
+      </a>
+    </div>
+
+    <div class="card card-elevated p-4">
+      <form method="post" novalidate>
+        {% csrf_token %}
+        {% if form.non_field_errors %}
+          <div class="alert alert-danger" role="alert">{{ form.non_field_errors }}</div>
+        {% endif %}
+
+        <div class="mb-3">
+          <label class="form-label fw-semibold" for="{{ form.supplier_name.id_for_label }}">Official Supplier Name</label>
+          {{ form.supplier_name }}
+          {% for error in form.supplier_name.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
+        </div>
+
+        <div class="mb-3">
+          <label class="form-label fw-semibold" for="{{ form.supplier_logo_url.id_for_label }}">Logo URL <span class="text-secondary fw-normal">(optional)</span></label>
+          {{ form.supplier_logo_url }}
+          {% for error in form.supplier_logo_url.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
+        </div>
+
+        {% if form.is_active %}
+          <div class="form-check form-switch mb-4">
+            {{ form.is_active }}
+            <label class="form-check-label fw-semibold" for="{{ form.is_active.id_for_label }}">Supplier is active</label>
+            {% for error in form.is_active.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
+          </div>
+        {% endif %}
+
+        <div class="d-flex gap-2 border-top pt-3">
+          <button class="btn btn-primary px-4" type="submit">Save Supplier</button>
+          <a class="btn btn-outline-secondary" href="{% url 'custom_admin:supplier_list' %}">Cancel</a>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

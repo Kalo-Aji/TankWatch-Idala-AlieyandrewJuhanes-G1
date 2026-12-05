@@ -17,8 +17,8 @@ from accounts.features.user_management.forms import (
     AdminUserCreationForm,
     AdminUserEditForm,
 )
-from accounts.models import CustomUser
-from dashboard.features.member_dashboard.models import MemberTank
+from accounts.models import CustomUser, Supplier
+from dashboard.features.member_dashboard.models import LPGProduct, MemberTank
 
 
 class ProfileHardeningTests(TestCase):
@@ -37,10 +37,17 @@ class ProfileHardeningTests(TestCase):
             email="other@example.com",
             password="Secure-Test-Password-2026!",
         )
+        self.supplier_record = Supplier.objects.get(supplier_name="Solane")
+        self.product = LPGProduct.objects.get(
+            supplier=self.supplier_record,
+            product_name="Solane",
+            tank_size=MemberTank.TankSize.MEDIUM,
+        )
         MemberTank.objects.create(
             user=self.user,
             tank_size=MemberTank.TankSize.MEDIUM,
-            lpg_brand=MemberTank.LPGBrand.SOLANE,
+            lpg_brand="Solane",
+            product=self.product,
             setup_complete=True,
         )
         self.profile_url = reverse("profile")
@@ -55,8 +62,7 @@ class ProfileHardeningTests(TestCase):
             "last_name": "Member",
             "email": "member@example.com",
             "contact_number": "+15550001111",
-            "tank_size": MemberTank.TankSize.MEDIUM,
-            "lpg_brand": MemberTank.LPGBrand.SOLANE,
+            "product": self.product.pk,
         }
         payload.update(overrides)
         return payload
@@ -105,18 +111,22 @@ class ProfileHardeningTests(TestCase):
         self.assertTrue(self.user.is_active)
 
     def test_driver_cannot_change_supplier_through_profile_submission(self):
+        petron_supplier = Supplier.objects.get(supplier_name="Petron")
         supplier = CustomUser.objects.create_user(
             username="petron",
             role=CustomUser.Role.SUPPLIER,
+            supplier=petron_supplier,
         )
         other_supplier = CustomUser.objects.create_user(
             username="solane",
             role=CustomUser.Role.SUPPLIER,
+            supplier=self.supplier_record,
         )
         driver = CustomUser.objects.create_user(
             username="driver",
             role=CustomUser.Role.DRIVER,
             created_by=supplier,
+            supplier=petron_supplier,
         )
         self.client.force_login(driver)
 
@@ -146,7 +156,7 @@ class ProfileHardeningTests(TestCase):
             }
         )
         self.assertFalse(creation_form.is_valid())
-        self.assertIn("role", creation_form.errors)
+        self.assertIn("supplier", creation_form.errors)
 
         edit_form = AdminUserEditForm(
             data={
@@ -161,7 +171,7 @@ class ProfileHardeningTests(TestCase):
             instance=self.user,
         )
         self.assertFalse(edit_form.is_valid())
-        self.assertIn("role", edit_form.errors)
+        self.assertIn("supplier", edit_form.errors)
 
     def test_profile_does_not_allow_targeting_another_users_id(self):
         self.client.force_login(self.user)

@@ -233,6 +233,11 @@
           </a>
         </li>
         <li class="nav-item">
+          <a class="nav-link {% if 'supplier' in request.resolver_match.url_name %}active{% endif %}" href="{% url 'custom_admin:supplier_list' %}">
+            <i class="bi bi-building"></i> Suppliers
+          </a>
+        </li>
+        <li class="nav-item">
           <a class="nav-link {% if request.resolver_match.url_name == 'tanks' %}active{% endif %}" href="{% url 'custom_admin:tanks' %}">
             <i class="bi bi-fire"></i> LPG Simulation
           </a>

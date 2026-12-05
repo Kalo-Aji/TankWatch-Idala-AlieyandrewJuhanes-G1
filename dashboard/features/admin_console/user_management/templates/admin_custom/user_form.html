@@ -97,6 +97,17 @@
             {% endfor %}
           </div>
 
+          <div class="col-md-6" id="supplier-assignment-container">
+            <label class="form-label fw-semibold" for="{{ form.supplier.id_for_label }}">
+              Supplier Assignment <span class="text-danger">*</span>
+            </label>
+            {{ form.supplier }}
+            {% for error in form.supplier.errors %}
+              <div class="text-danger small mt-1"><i class="bi bi-x-circle me-1"></i>{{ error }}</div>
+            {% endfor %}
+            <div class="form-text small">Required for supplier and driver accounts; only active suppliers are selectable.</div>
+          </div>
+
           <!-- Is Active (Only in edit form) -->
           {% if form.is_active %}
             <div class="col-12 mt-3">
@@ -144,4 +155,22 @@
     </div>
   </div>
 </div>
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    const roleField = document.getElementById("{{ form.role.id_for_label }}");
+    const supplierField = document.getElementById("{{ form.supplier.id_for_label }}");
+    const supplierContainer = document.getElementById("supplier-assignment-container");
+    if (!roleField || !supplierField || !supplierContainer) return;
+
+    function updateSupplierRequirement() {
+      const needsSupplier = ["SUPPLIER", "DRIVER"].includes(roleField.value);
+      supplierContainer.classList.toggle("d-none", !needsSupplier);
+      supplierField.required = needsSupplier;
+      if (!needsSupplier) supplierField.value = "";
+    }
+
+    roleField.addEventListener("change", updateSupplierRequirement);
+    updateSupplierRequirement();
+  });
+</script>
 {% endblock %}

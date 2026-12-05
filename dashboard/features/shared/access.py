@@ -14,7 +14,11 @@ class RoleRequiredMixin(LoginRequiredMixin, UserPassesTestMixin):
             return False
         if user.is_superuser:
             return True
-        return user.role in self.allowed_roles
+        if not user.is_active or user.role not in self.allowed_roles:
+            return False
+        if user.role in {CustomUser.Role.SUPPLIER, CustomUser.Role.DRIVER}:
+            return user.supplier_id is not None and user.supplier.is_active
+        return True
 
     def handle_no_permission(self):
         if not self.request.user.is_authenticated:

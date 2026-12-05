@@ -19,6 +19,7 @@ from dashboard.features.member_dashboard.forms import (
 )
 from dashboard.features.member_dashboard.models import (
     ConsumptionRecord,
+    LPGProduct,
     LPGSupplyRequest,
     MemberTank,
 )
@@ -62,11 +63,15 @@ class MemberDashboardView(RoleRequiredMixin, TemplateView):
             status=LPGSupplyRequest.Status.PROCESSING,
         ).exists()
         context["supply_request_form"] = LPGSupplyRequestForm(
+            current_tank=tank,
             initial={
-                "tank_size": tank.tank_size,
-                "lpg_brand": tank.lpg_brand,
+                "product": tank.product_id,
             }
         )
+        context["has_active_products"] = LPGProduct.objects.filter(
+            is_active=True,
+            supplier__is_active=True,
+        ).exists()
         context["role_title"] = "LPG Supply Monitor / Subscriber"
         context["assigned_tank"] = f"{tank.capacity_kg:.2f} kg LPG Cylinder"
         return context
@@ -194,15 +199,17 @@ class LPGSupplyRequestView(RoleRequiredMixin, View):
 
         form = LPGSupplyRequestForm(
             request.POST,
-            initial={
-                "tank_size": tank.tank_size,
-                "lpg_brand": tank.lpg_brand,
-            },
+            current_tank=tank,
         )
         if not form.is_valid():
+            errors = [
+                str(error)
+                for field_errors in form.errors.values()
+                for error in field_errors
+            ]
             messages.error(
                 request,
-                "Choose a request type, tank size, and LPG supplier / brand.",
+                "Could not place your order: " + " ".join(errors),
             )
             return redirect("member_dashboard")
 
@@ -214,9 +221,25 @@ class LPGSupplyRequestView(RoleRequiredMixin, View):
             )
             if not tank.setup_complete:
                 return redirect("profile")
+            product = get_object_or_404(
+                LPGProduct.objects.select_for_update().filter(
+                    is_active=True,
+                    supplier__is_active=True,
+                ),
+                pk=form.cleaned_data["product"].pk,
+            )
+            request_type = form.cleaned_data["request_type"]
             if (
-                form.cleaned_data["request_type"]
-                == LPGSupplyRequest.RequestType.REPLACEMENT
+                request_type == LPGSupplyRequest.RequestType.REFILL
+                and product.tank_size != tank.tank_size
+            ):
+                messages.error(
+                    request,
+                    "Choose a product that matches your current tank size for a refill.",
+                )
+                return redirect("member_dashboard")
+            if (
+                request_type == LPGSupplyRequest.RequestType.REPLACEMENT
                 and tank.level_percent > Decimal("15")
             ):
                 messages.error(
@@ -227,13 +250,14 @@ class LPGSupplyRequestView(RoleRequiredMixin, View):
 
             supply_request = LPGSupplyRequest.objects.create(
                 user=request.user,
-                request_type=form.cleaned_data["request_type"],
-                tank_size=form.cleaned_data["tank_size"],
-                lpg_brand=form.cleaned_data["lpg_brand"],
+                request_type=request_type,
+                product=product,
+                supplier=product.supplier,
+                tank_size=product.tank_size,
+                lpg_brand=product.product_name,
                 estimated_total=estimate_order_price(
-                    form.cleaned_data["request_type"],
-                    form.cleaned_data["lpg_brand"],
-                    form.cleaned_data["tank_size"],
+                    request_type,
+                    product,
                 ),
             )
 
@@ -253,7 +277,9 @@ class MemberOrderHistoryView(RoleRequiredMixin, TemplateView):
         context["orders"] = LPGSupplyRequest.objects.filter(
             user=self.request.user,
             status=LPGSupplyRequest.Status.DELIVERED,
-        ).select_related("assigned_driver").order_by("-created_at")
+        ).select_related(
+            "assigned_driver", "product", "supplier"
+        ).order_by("-created_at")
         return context
 
 
@@ -264,7 +290,9 @@ class MemberOrderDetailView(RoleRequiredMixin, TemplateView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         order = get_object_or_404(
-            LPGSupplyRequest.objects.select_related("assigned_driver"),
+            LPGSupplyRequest.objects.select_related(
+                "assigned_driver", "product", "supplier"
+            ),
             pk=self.kwargs["pk"],
             user=self.request.user,
         )
@@ -272,13 +300,17 @@ class MemberOrderDetailView(RoleRequiredMixin, TemplateView):
         context["order_price"] = (
             order.estimated_total
             if order.estimated_total is not None
-            else estimate_order_price(
-                order.request_type,
-                order.lpg_brand,
-                order.tank_size,
+            else (
+                estimate_order_price(order.request_type, order.product)
+                if order.product_id
+                else None
             )
         )
-        context["order_price_display"] = format(context["order_price"], ",.2f")
+        context["order_price_display"] = (
+            format(context["order_price"], ",.2f")
+            if context["order_price"] is not None
+            else None
+        )
         context["order_quantity"] = (
             "7 kg"
             if order.tank_size == MemberTank.TankSize.SMALL
@@ -330,7 +362,10 @@ class MemberTankStatusView(RoleRequiredMixin, View):
     allowed_roles = [CustomUser.Role.MEMBER]
 
     def get(self, request, *args, **kwargs):
-        tank = get_object_or_404(MemberTank, user=request.user)
+        tank = get_object_or_404(
+            MemberTank.objects.select_related("product__supplier"),
+            user=request.user,
+        )
         delivered_orders = list(
             LPGSupplyRequest.objects.filter(
                 user=request.user,
@@ -346,6 +381,9 @@ class MemberTankStatusView(RoleRequiredMixin, View):
                 "capacity_kg": f"{tank.capacity_kg:.2f}",
                 "tank_size": tank.get_tank_size_display(),
                 "lpg_brand": tank.get_lpg_brand_display(),
+                "supplier_name": (
+                    tank.product.supplier.supplier_name if tank.product_id else ""
+                ),
                 "delivered_orders": delivered_orders,
             }
         )

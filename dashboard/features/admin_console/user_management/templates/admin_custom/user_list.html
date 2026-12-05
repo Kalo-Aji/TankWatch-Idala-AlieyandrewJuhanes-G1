@@ -87,6 +87,7 @@
           <th>Email Address</th>
           <th>Contact Number</th>
           <th>Role</th>
+          <th>Supplier Assignment</th>
           <th>LPG Simulation</th>
           <th>Status</th>
           <th>Date Joined</th>
@@ -121,6 +122,16 @@
                 <span class="badge bg-secondary-subtle text-secondary border border-secondary px-2 py-1"><i class="bi bi-person-badge me-1"></i>Driver</span>
               {% else %}
                 <span class="badge badge-member px-2 py-1"><i class="bi bi-person me-1"></i>Member</span>
+              {% endif %}
+            </td>
+            <td>
+              {% if account.supplier %}
+                {{ account.supplier.supplier_name }}
+                {% if not account.supplier.is_active %}
+                  <span class="badge bg-secondary ms-1">Inactive</span>
+                {% endif %}
+              {% else %}
+                <span class="text-muted">—</span>
               {% endif %}
             </td>
             <td>
@@ -176,7 +187,7 @@
           </tr>
         {% empty %}
           <tr>
-            <td colspan="9" class="text-center py-5 text-muted">
+            <td colspan="10" class="text-center py-5 text-muted">
               <i class="bi bi-person-x fs-1 d-block mb-2 text-secondary"></i>
               No user accounts found matching your filter criteria.
             </td>

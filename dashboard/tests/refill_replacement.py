@@ -4,8 +4,13 @@ from django.db import IntegrityError, transaction
 from django.test import Client, TestCase
 from django.urls import reverse
 
-from accounts.models import CustomUser
-from dashboard.models import ConsumptionRecord, LPGSupplyRequest, MemberTank
+from accounts.models import CustomUser, Supplier
+from dashboard.models import (
+    ConsumptionRecord,
+    LPGProduct,
+    LPGSupplyRequest,
+    MemberTank,
+)
 
 
 class MemberSupplyRequestTests(TestCase):
@@ -22,12 +27,29 @@ class MemberSupplyRequestTests(TestCase):
             password="Secure-Test-Password-2026!",
             role=CustomUser.Role.MEMBER,
         )
+        self.supplier_record = Supplier.objects.get(supplier_name="Petron")
         self.supplier = CustomUser.objects.create_user(
             username="supplier",
             email="supplier@example.com",
             password="Secure-Test-Password-2026!",
             role=CustomUser.Role.SUPPLIER,
+            supplier=self.supplier_record,
         )
+        self.products = {}
+        solane_supplier = Supplier.objects.get(supplier_name="Solane")
+        for product_name, tank_size, supplier_record in (
+            ("Petron Gasul", "5-7", self.supplier_record),
+            ("Petron Gasul", "22", self.supplier_record),
+            ("Petron Gasul", "50", self.supplier_record),
+            ("Solane", "5-7", solane_supplier),
+            ("Solane", "22", solane_supplier),
+            ("Solane", "50", solane_supplier),
+        ):
+            self.products[(product_name, tank_size)] = LPGProduct.objects.get(
+                supplier=supplier_record,
+                product_name=product_name,
+                tank_size=tank_size,
+            )
         self.admin = CustomUser.objects.create_superuser(
             username="admin",
             email="admin@example.com",
@@ -40,10 +62,12 @@ class MemberSupplyRequestTests(TestCase):
 
     def _create_tank(self, user=None, remaining="14.20", capacity="14.20"):
         user = user or self.member
+        product = self.products[("Petron Gasul", MemberTank.TankSize.SMALL)]
         return MemberTank.objects.create(
             user=user,
             tank_size=MemberTank.TankSize.SMALL,
-            lpg_brand=MemberTank.LPGBrand.PETRON_GASUL,
+            lpg_brand=product.product_name,
+            product=product,
             setup_complete=True,
             capacity_kg=Decimal(capacity),
             remaining_kg=Decimal(remaining),
@@ -55,8 +79,9 @@ class MemberSupplyRequestTests(TestCase):
             "last_name": "Member",
             "email": "member@example.com",
             "contact_number": "",
-            "tank_size": MemberTank.TankSize.SMALL,
-            "lpg_brand": MemberTank.LPGBrand.PETRON_GASUL,
+            "product": self.products[
+                ("Petron Gasul", MemberTank.TankSize.SMALL)
+            ].pk,
         }
         payload.update(overrides)
         return payload
@@ -64,8 +89,9 @@ class MemberSupplyRequestTests(TestCase):
     def _supply_request_payload(self, request_type, **overrides):
         payload = {
             "request_type": request_type,
-            "tank_size": MemberTank.TankSize.SMALL,
-            "lpg_brand": MemberTank.LPGBrand.PETRON_GASUL,
+            "product": self.products[
+                ("Petron Gasul", MemberTank.TankSize.SMALL)
+            ].pk,
         }
         payload.update(overrides)
         return payload
@@ -84,8 +110,7 @@ class MemberSupplyRequestTests(TestCase):
         response = self.client.post(
             self.profile_url,
             self._profile_payload(
-                tank_size=MemberTank.TankSize.MEDIUM,
-                lpg_brand=MemberTank.LPGBrand.SOLANE,
+                product=self.products[("Solane", MemberTank.TankSize.MEDIUM)].pk,
             ),
         )
 
@@ -98,7 +123,7 @@ class MemberSupplyRequestTests(TestCase):
         self.assertTrue(tank.setup_complete)
         self.assertEqual(tank.capacity_kg, Decimal("22.00"))
         self.assertEqual(tank.remaining_kg, Decimal("22.00"))
-        self.assertEqual(tank.lpg_brand, MemberTank.LPGBrand.SOLANE)
+        self.assertEqual(tank.lpg_brand, "Solane")
 
     def test_changing_tank_size_preserves_remaining_percentage(self):
         tank = self._create_tank(remaining="11.00", capacity="22.00")
@@ -106,8 +131,7 @@ class MemberSupplyRequestTests(TestCase):
         self.client.post(
             self.profile_url,
             self._profile_payload(
-                tank_size=MemberTank.TankSize.LARGE,
-                lpg_brand=MemberTank.LPGBrand.SOLANE,
+                product=self.products[("Solane", MemberTank.TankSize.LARGE)].pk,
             ),
         )
 
@@ -118,7 +142,7 @@ class MemberSupplyRequestTests(TestCase):
     def test_member_tank_setup_rejects_invalid_size_and_brand(self):
         self.client.post(
             self.profile_url,
-            self._profile_payload(tank_size="999", lpg_brand="UNKNOWN"),
+            self._profile_payload(product="999999"),
         )
 
         self.assertFalse(MemberTank.objects.filter(user=self.member).exists())
@@ -201,7 +225,7 @@ class MemberSupplyRequestTests(TestCase):
             LPGSupplyRequest.RequestType.REFILL,
         )
         self.assertEqual(supply_request.tank_size, MemberTank.TankSize.SMALL)
-        self.assertEqual(supply_request.lpg_brand, MemberTank.LPGBrand.PETRON_GASUL)
+        self.assertEqual(supply_request.lpg_brand, "Petron Gasul")
         self.assertEqual(supply_request.status, LPGSupplyRequest.Status.PROCESSING)
         self.assertEqual(supply_request.estimated_total, Decimal("1000.00"))
 
@@ -212,8 +236,7 @@ class MemberSupplyRequestTests(TestCase):
             self.request_url,
             self._supply_request_payload(
                 LPGSupplyRequest.RequestType.REPLACEMENT,
-                tank_size=MemberTank.TankSize.MEDIUM,
-                lpg_brand=MemberTank.LPGBrand.SOLANE,
+                product=self.products[("Solane", MemberTank.TankSize.MEDIUM)].pk,
             ),
         )
 
@@ -225,7 +248,8 @@ class MemberSupplyRequestTests(TestCase):
             user=self.member,
             request_type=LPGSupplyRequest.RequestType.REFILL,
             tank_size=MemberTank.TankSize.SMALL,
-            lpg_brand=MemberTank.LPGBrand.PETRON_GASUL,
+            lpg_brand="PETRON_GASUL",
+            product=self.products[("Petron Gasul", MemberTank.TankSize.SMALL)],
             estimated_total=Decimal("1000.00"),
         )
 
@@ -280,23 +304,32 @@ class MemberSupplyRequestTests(TestCase):
         self.assertFalse(MemberTank.objects.filter(user=self.member).exists())
         self.assertFalse(LPGSupplyRequest.objects.exists())
 
-    def test_invalid_order_size_and_brand_are_rejected(self):
+    def test_invalid_product_selection_is_rejected(self):
         self._create_tank(remaining="2.00", capacity="14.20")
 
-        for invalid_selection in (
-            {"tank_size": "100"},
-            {"lpg_brand": "UNLISTED_SUPPLIER"},
-        ):
-            with self.subTest(invalid_selection=invalid_selection):
-                response = self.client.post(
-                    self.request_url,
-                    self._supply_request_payload(
-                        LPGSupplyRequest.RequestType.REFILL,
-                        **invalid_selection,
-                    ),
-                )
-                self.assertEqual(response.status_code, 302)
-                self.assertFalse(LPGSupplyRequest.objects.exists())
+        response = self.client.post(
+            self.request_url,
+            self._supply_request_payload(
+                LPGSupplyRequest.RequestType.REFILL,
+                product="999999",
+            ),
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(LPGSupplyRequest.objects.exists())
+
+    def test_refill_requires_a_product_matching_the_current_tank_size(self):
+        self._create_tank(remaining="2.00", capacity="14.20")
+
+        response = self.client.post(
+            self.request_url,
+            self._supply_request_payload(
+                LPGSupplyRequest.RequestType.REFILL,
+                product=self.products[("Solane", MemberTank.TankSize.LARGE)].pk,
+            ),
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(LPGSupplyRequest.objects.exists())
 
     def test_database_rejects_invalid_order_choices(self):
         with self.assertRaises(IntegrityError):
@@ -305,7 +338,6 @@ class MemberSupplyRequestTests(TestCase):
                     user=self.member,
                     request_type="FREE_GAS",
                     tank_size="100",
-                    lpg_brand="UNLISTED_SUPPLIER",
                 )
 
     def test_database_rejects_invalid_tank_choices(self):
@@ -331,11 +363,13 @@ class MemberSupplyRequestTests(TestCase):
             password="Secure-Test-Password-2026!",
             role=CustomUser.Role.DRIVER,
             created_by=self.supplier,
+            supplier=self.supplier_record,
         )
         LPGSupplyRequest.objects.create(
             user=self.member,
             request_type=LPGSupplyRequest.RequestType.REFILL,
             status=LPGSupplyRequest.Status.ASSIGNED,
+            supplier=self.supplier_record,
             assigned_driver=driver,
         )
 
@@ -345,6 +379,7 @@ class MemberSupplyRequestTests(TestCase):
                     user=self.other_member,
                     request_type=LPGSupplyRequest.RequestType.REFILL,
                     status=LPGSupplyRequest.Status.DELIVERING,
+                    supplier=self.supplier_record,
                     assigned_driver=driver,
                 )
 
@@ -366,21 +401,23 @@ class MemberSupplyRequestTests(TestCase):
         response = self.client.get(self.member_dashboard_url)
         self.assertNotContains(response, notification)
 
-    def test_member_can_choose_order_size_and_brand(self):
+    def test_member_can_choose_an_active_supplier_product(self):
         self._create_tank(remaining="2.00", capacity="14.20")
+        product = self.products[("Solane", MemberTank.TankSize.SMALL)]
 
         self.client.post(
             self.request_url,
             self._supply_request_payload(
                 LPGSupplyRequest.RequestType.REFILL,
-                tank_size=MemberTank.TankSize.LARGE,
-                lpg_brand=MemberTank.LPGBrand.SOLANE,
+                product=product.pk,
             ),
         )
 
         supply_request = LPGSupplyRequest.objects.get()
-        self.assertEqual(supply_request.tank_size, MemberTank.TankSize.LARGE)
-        self.assertEqual(supply_request.lpg_brand, MemberTank.LPGBrand.SOLANE)
+        self.assertEqual(supply_request.product, product)
+        self.assertEqual(supply_request.supplier, product.supplier)
+        self.assertEqual(supply_request.tank_size, MemberTank.TankSize.SMALL)
+        self.assertEqual(supply_request.lpg_brand, "Solane")
 
     def test_member_can_submit_a_replacement_request_when_tank_is_low(self):
         self._create_tank(remaining="2.00", capacity="14.20")

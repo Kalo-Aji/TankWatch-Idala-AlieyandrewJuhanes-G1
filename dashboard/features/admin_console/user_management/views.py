@@ -45,9 +45,10 @@ class CustomAdminUserListView(AdminOnlyMixin, ListView):
     paginate_by = 12
 
     def get_queryset(self):
-        queryset = CustomUser.objects.select_related("member_tank").order_by(
-            "-date_joined"
-        )
+        queryset = CustomUser.objects.select_related(
+            "member_tank",
+            "supplier",
+        ).order_by("-date_joined")
         query = self.request.GET.get("q", "").strip()
         role_filter = self.request.GET.get("role", "").strip()
         status_filter = self.request.GET.get("status", "").strip()
@@ -59,6 +60,7 @@ class CustomAdminUserListView(AdminOnlyMixin, ListView):
                 | Q(first_name__icontains=query)
                 | Q(last_name__icontains=query)
                 | Q(contact_number__icontains=query)
+                | Q(supplier__supplier_name__icontains=query)
             )
         if role_filter:
             queryset = queryset.filter(role=role_filter)
