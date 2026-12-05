@@ -20,11 +20,18 @@
         <dt class="col-sm-5 text-secondary">LPG brand</dt>
         <dd class="col-sm-7 text-white">{{ order.get_lpg_brand_display }}</dd>
 
+        {% if order.supplier %}
+          <dt class="col-sm-5 text-secondary">Supplier</dt>
+          <dd class="col-sm-7 text-white">{{ order.supplier.supplier_name }}</dd>
+        {% endif %}
+
         <dt class="col-sm-5 text-secondary">Order quantity</dt>
         <dd class="col-sm-7 text-white">{{ order_quantity }}</dd>
 
         <dt class="col-sm-5 text-secondary">Estimated gas price</dt>
-        <dd class="col-sm-7 text-warning fw-bold">₱{{ order_price_display }}</dd>
+        <dd class="col-sm-7 text-warning fw-bold">
+          {% if order_price_display %}₱{{ order_price_display }}{% else %}Not available{% endif %}
+        </dd>
 
         <dt class="col-sm-5 text-secondary">Order status</dt>
         <dd class="col-sm-7 text-white">{{ status_label }}</dd>

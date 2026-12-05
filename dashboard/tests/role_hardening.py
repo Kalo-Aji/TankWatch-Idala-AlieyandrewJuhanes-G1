@@ -2,7 +2,7 @@ from django.db import IntegrityError, transaction
 from django.test import RequestFactory, TestCase
 from django.urls import reverse
 
-from accounts.models import CustomUser
+from accounts.models import CustomUser, Supplier
 from dashboard.features.dashboard_dispatch.views import server_error
 from dashboard.features.member_dashboard.models import MemberTank
 
@@ -14,16 +14,19 @@ class RoleDashboardHardeningTests(TestCase):
             password="Secure-Test-Password-2026!",
             role=CustomUser.Role.ADMIN,
         )
+        supplier_record = Supplier.objects.create(supplier_name="Test Supplier")
         self.supplier = CustomUser.objects.create_user(
             username="supplier",
             password="Secure-Test-Password-2026!",
             role=CustomUser.Role.SUPPLIER,
+            supplier=supplier_record,
         )
         self.driver = CustomUser.objects.create_user(
             username="driver",
             password="Secure-Test-Password-2026!",
             role=CustomUser.Role.DRIVER,
             created_by=self.supplier,
+            supplier=supplier_record,
         )
         self.member = CustomUser.objects.create_user(
             username="member",

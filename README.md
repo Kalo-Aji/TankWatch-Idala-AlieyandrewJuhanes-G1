@@ -1,14 +1,14 @@
 # TankWatch
 
 TankWatch is a Django application for account-specific LPG tank simulation and
-usage tracking. Members and students can record consumption, review their
-consumption history, and edit or delete their own records. Changes update their
-remaining tank balance. Administrators can view member levels and adjust a
-member's simulated tank percentage.
+usage tracking. Members can record consumption, review their consumption
+history, and edit or delete their own records. Changes update their remaining
+tank balance. Administrators can view member levels and adjust a member's
+simulated tank percentage.
 
-Consumption records belong to the user who created them. Members and students
-can access their own tracker; administrators have separate controls for
-managing member tank levels.
+Consumption records belong to the user who created them. Members can access
+their own tracker; administrators have separate controls for managing member
+tank levels.
 
 ## Requirements
 
@@ -26,6 +26,15 @@ python -m pip install --upgrade pip
 pip install -r requirements.txt
 Copy-Item .env.example .env
 ```
+
+Before starting the application, set `SECRET_KEY` in `.env` to a randomly
+generated value. The generation command is documented in `.env.example`.
+The `.env.example` file is for local development only. In production, set
+`DEBUG=False` and configure `ALLOWED_HOSTS`; HTTPS redirects, one-year HSTS,
+and secure session/CSRF cookies are enabled by default. If TLS terminates at a
+trusted reverse proxy that overwrites `X-Forwarded-Proto`, set
+`TRUST_X_FORWARDED_PROTO=True`. Do not enable that option unless the proxy is
+trusted and prevents clients from supplying that header.
 
 The default `.env.example` configuration uses SQLite. The local database file
 is created as `db.sqlite3` and is ignored by Git. Keep `.env` private; it is

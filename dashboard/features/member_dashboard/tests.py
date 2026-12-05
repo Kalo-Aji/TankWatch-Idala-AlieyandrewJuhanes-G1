@@ -3,7 +3,7 @@ from decimal import Decimal
 from django.test import Client, TestCase
 from django.urls import reverse
 
-from accounts.models import CustomUser
+from accounts.models import CustomUser, Supplier
 from dashboard.features.member_dashboard.models import (
     ConsumptionRecord,
     LPGSupplyRequest,
@@ -173,6 +173,7 @@ class MemberConsumptionTests(TestCase):
             username="supplier",
             password="TankWatch-Test-2026!",
             role=CustomUser.Role.SUPPLIER,
+            supplier=Supplier.objects.create(supplier_name="Test Supplier"),
         )
         record = ConsumptionRecord.objects.create(
             user=supplier,
@@ -253,6 +254,7 @@ class MemberConsumptionTests(TestCase):
                 "capacity_kg": "14.20",
                 "tank_size": "",
                 "lpg_brand": "",
+                "supplier_name": "",
                 "delivered_orders": [],
             },
         )
@@ -351,7 +353,7 @@ class MemberConsumptionTests(TestCase):
         self.assertNotContains(response, "simulation-live-status")
         self.assertNotContains(response, "LPG Tank")
         self.assertContains(response, "Today's Gas Usage")
-        self.assertContains(response, "Petron")
+        self.assertContains(response, 'id="tank-supplier"')
 
     def test_tank_level_turns_red_at_15_percent_or_less(self):
         tank, _ = MemberTank.objects.get_or_create(user=self.user)

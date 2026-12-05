@@ -4,7 +4,7 @@ import django
 from django.conf import settings
 from django.views.generic import TemplateView
 
-from accounts.models import CustomUser
+from accounts.models import CustomUser, Supplier
 from dashboard.features.shared.access import AdminOnlyMixin
 
 
@@ -18,9 +18,7 @@ class CustomAdminHomeView(AdminOnlyMixin, TemplateView):
         context["admin_count"] = all_users.filter(
             role=CustomUser.Role.ADMIN
         ).count()
-        context["supplier_count"] = all_users.filter(
-            role=CustomUser.Role.SUPPLIER
-        ).count()
+        context["supplier_count"] = Supplier.objects.count()
         context["driver_count"] = all_users.filter(
             role=CustomUser.Role.DRIVER
         ).count()

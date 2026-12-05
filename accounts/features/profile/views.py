@@ -39,21 +39,22 @@ class ProfileUpdateView(LoginRequiredMixin, UpdateView):
                 tank, _ = MemberTank.objects.get_or_create(user=self.request.user)
                 tank = MemberTank.objects.select_for_update().get(pk=tank.pk)
                 redirect_to_dashboard = not tank.setup_complete
-                new_capacity = MemberTank.capacity_for_size(
-                    form.cleaned_data["tank_size"]
-                )
+                product = form.cleaned_data["product"]
+                new_capacity = MemberTank.capacity_for_size(product.tank_size)
                 if not tank.setup_complete:
                     tank.remaining_kg = new_capacity
                 else:
                     tank.remaining_kg = (
                         tank.remaining_kg / tank.capacity_kg * new_capacity
                     )
-                tank.tank_size = form.cleaned_data["tank_size"]
-                tank.lpg_brand = form.cleaned_data["lpg_brand"]
+                tank.product = product
+                tank.tank_size = product.tank_size
+                tank.lpg_brand = product.product_name
                 tank.capacity_kg = new_capacity
                 tank.setup_complete = True
                 tank.save(
                     update_fields=[
+                        "product",
                         "tank_size",
                         "lpg_brand",
                         "capacity_kg",
