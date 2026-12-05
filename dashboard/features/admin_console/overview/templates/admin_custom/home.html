@@ -30,7 +30,7 @@
 
 <!-- Metrics Overview -->
 <div class="row g-3 mb-4">
-  <div class="col-sm-6 col-xl-3">
+  <div class="col-sm-6 col-lg-4">
     <div class="card card-elevated p-3">
       <div class="d-flex justify-content-between align-items-center mb-2">
         <span class="text-secondary small fw-bold text-uppercase">Total Accounts</span>
@@ -43,7 +43,7 @@
     </div>
   </div>
 
-  <div class="col-sm-6 col-xl-3">
+  <div class="col-sm-6 col-lg-4">
     <div class="card card-elevated p-3">
       <div class="d-flex justify-content-between align-items-center mb-2">
         <span class="text-secondary small fw-bold text-uppercase">Administrators</span>
@@ -56,29 +56,42 @@
     </div>
   </div>
 
-  <div class="col-sm-6 col-xl-3">
+  <div class="col-sm-6 col-lg-4">
     <div class="card card-elevated p-3">
       <div class="d-flex justify-content-between align-items-center mb-2">
-        <span class="text-secondary small fw-bold text-uppercase">Operators</span>
+        <span class="text-secondary small fw-bold text-uppercase">Suppliers</span>
         <div class="bg-info-subtle text-info p-2 rounded-circle">
-          <i class="bi bi-activity fs-5"></i>
+          <i class="bi bi-truck fs-5"></i>
         </div>
       </div>
-      <h3 class="fw-bold text-info mb-0">{{ operator_count }}</h3>
-      <div class="text-muted small mt-1">Telemetry & telemetry staff</div>
+      <h3 class="fw-bold text-info mb-0">{{ supplier_count }}</h3>
+      <div class="text-muted small mt-1">Supply network partners</div>
     </div>
   </div>
 
-  <div class="col-sm-6 col-xl-3">
+  <div class="col-sm-6 col-lg-4">
     <div class="card card-elevated p-3">
       <div class="d-flex justify-content-between align-items-center mb-2">
-        <span class="text-secondary small fw-bold text-uppercase">Members / Clients</span>
+        <span class="text-secondary small fw-bold text-uppercase">Drivers</span>
+        <div class="bg-secondary-subtle text-secondary p-2 rounded-circle">
+          <i class="bi bi-person-badge fs-5"></i>
+        </div>
+      </div>
+      <h3 class="fw-bold text-secondary mb-0">{{ driver_count }}</h3>
+      <div class="text-muted small mt-1">Delivery team accounts</div>
+    </div>
+  </div>
+
+  <div class="col-sm-6 col-lg-4">
+    <div class="card card-elevated p-3">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <span class="text-secondary small fw-bold text-uppercase">Client / Members</span>
         <div class="bg-success-subtle text-success p-2 rounded-circle">
           <i class="bi bi-person-check-fill fs-5"></i>
         </div>
       </div>
       <h3 class="fw-bold text-success mb-0">{{ member_count }}</h3>
-      <div class="text-muted small mt-1">Consumer endpoints</div>
+      <div class="text-muted small mt-1">Customer accounts</div>
     </div>
   </div>
 </div>
@@ -157,8 +170,10 @@
                 <td>
                   {% if account.role == "ADMIN" %}
                     <span class="badge badge-admin px-2 py-1"><i class="bi bi-shield-lock me-1"></i>Admin</span>
-                  {% elif account.role == "OPERATOR" %}
-                    <span class="badge badge-operator px-2 py-1"><i class="bi bi-activity me-1"></i>Operator</span>
+                  {% elif account.role == "SUPPLIER" %}
+                    <span class="badge bg-info-subtle text-info px-2 py-1"><i class="bi bi-truck me-1"></i>Supplier</span>
+                  {% elif account.role == "DRIVER" %}
+                    <span class="badge bg-secondary-subtle text-secondary px-2 py-1"><i class="bi bi-person-badge me-1"></i>Driver</span>
                   {% else %}
                     <span class="badge badge-member px-2 py-1"><i class="bi bi-person me-1"></i>Member</span>
                   {% endif %}

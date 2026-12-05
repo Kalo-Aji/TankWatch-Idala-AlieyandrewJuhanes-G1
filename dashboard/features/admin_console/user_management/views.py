@@ -20,7 +20,7 @@ from dashboard.features.member_dashboard.models import MemberTank
 from dashboard.features.shared.access import AdminOnlyMixin
 
 
-MEMBER_ROLES = [CustomUser.Role.MEMBER, CustomUser.Role.STUDENT]
+MEMBER_ROLES = [CustomUser.Role.MEMBER]
 
 
 def _is_active_admin(user):

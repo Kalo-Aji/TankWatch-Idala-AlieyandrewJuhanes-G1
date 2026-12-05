@@ -10,6 +10,8 @@ class RegistrationFeatureTests(TestCase):
         response = self.client.get(reverse("signup"))
         self.assertEqual(response.status_code, 200)
         self.assertNotContains(response, "System Administrator")
+        self.assertNotContains(response, "Assigned Operational Role")
+        self.assertNotIn("role", response.context["form"].fields)
 
         response = self.client.post(
             reverse("signup"),
@@ -19,62 +21,48 @@ class RegistrationFeatureTests(TestCase):
                 "first_name": "New",
                 "last_name": "Member",
                 "contact_number": "",
-                "role": CustomUser.Role.MEMBER,
                 "password1": "TankWatch-Test-2026!",
                 "password2": "TankWatch-Test-2026!",
             },
         )
 
         self.assertRedirects(response, reverse("login"))
-        self.assertTrue(CustomUser.objects.filter(username="newmember").exists())
+        user = CustomUser.objects.get(username="newmember")
+        self.assertEqual(user.role, CustomUser.Role.MEMBER)
 
-    def test_public_signup_rejects_admin_role_submitted_directly(self):
-        response = self.client.post(
-            reverse("signup"),
-            {
-                "username": "attemptedadmin",
-                "email": "attemptedadmin@example.com",
-                "first_name": "Attempted",
-                "last_name": "Admin",
-                "contact_number": "",
-                "role": CustomUser.Role.ADMIN,
-                "password1": "TankWatch-Test-2026!",
-                "password2": "TankWatch-Test-2026!",
-            },
+    def test_public_signup_always_creates_member_when_role_is_submitted(self):
+        cache.clear()
+        elevated_roles = (
+            "ADMIN",
+            "OPERATOR",
+            "SUPPLIER",
+            "DRIVER",
+            "STUDENT",
         )
 
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(
-            response.context["form"].errors.as_data()["role"][0].code,
-            "invalid_choice",
-        )
-        self.assertFalse(
-            CustomUser.objects.filter(username="attemptedadmin").exists()
-        )
+        for index, role in enumerate(elevated_roles, start=1):
+            username = f"attemptedrole{index}"
+            with self.subTest(role=role):
+                response = self.client.post(
+                    reverse("signup"),
+                    {
+                        "username": username,
+                        "email": f"{username}@example.com",
+                        "first_name": "Attempted",
+                        "last_name": "Role",
+                        "contact_number": "",
+                        "role": role,
+                        "password1": "TankWatch-Test-2026!",
+                        "password2": "TankWatch-Test-2026!",
+                    },
+                    REMOTE_ADDR=f"192.0.2.{index}",
+                )
 
-    def test_public_signup_rejects_supplier_role_submitted_directly(self):
-        response = self.client.post(
-            reverse("signup"),
-            {
-                "username": "attemptedsupplier",
-                "email": "attemptedsupplier@example.com",
-                "first_name": "Attempted",
-                "last_name": "Supplier",
-                "contact_number": "",
-                "role": CustomUser.Role.SUPPLIER,
-                "password1": "TankWatch-Test-2026!",
-                "password2": "TankWatch-Test-2026!",
-            },
-        )
-
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(
-            response.context["form"].errors.as_data()["role"][0].code,
-            "invalid_choice",
-        )
-        self.assertFalse(
-            CustomUser.objects.filter(username="attemptedsupplier").exists()
-        )
+                self.assertRedirects(response, reverse("login"))
+                user = CustomUser.objects.get(username=username)
+                self.assertEqual(user.role, CustomUser.Role.MEMBER)
+                self.assertFalse(user.is_staff)
+                self.assertFalse(user.is_superuser)
 
 
 class RegistrationHardeningTests(TestCase):

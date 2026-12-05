@@ -3,16 +3,35 @@
 {% block title %}Driver Dashboard | TankWatch{% endblock %}
 
 {% block content %}
-<div class="row justify-content-center">
-  <div class="col-lg-8">
-    <div class="card card-modern p-4 p-md-5">
-      <h1 class="h3 fw-bold text-white mb-2">Driver Dashboard</h1>
-      <p class="text-secondary mb-0">
-        Welcome, {{ request.user.get_full_name|default:request.user.username }}.
-      </p>
-      <h2 class="h5 text-white mt-4">Assigned Orders</h2>
+<div class="row g-4">
+  <div class="col-12">
+    <header class="card card-modern p-4 p-md-5" style="background: linear-gradient(135deg, #064e3b 0%, #0f172a 100%); border-left: 5px solid #10b981;">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+          <span class="badge bg-success text-white px-3 py-1 rounded-pill mb-2 fw-semibold">
+            <i class="bi bi-truck me-1"></i>DRIVER DASHBOARD
+          </span>
+          <h1 class="h2 fw-bold text-white mb-1">Welcome, {{ request.user.get_full_name|default:request.user.username }}</h1>
+          <p class="text-white-50 mb-0">Your assigned LPG deliveries and supplier identity.</p>
+        </div>
+        {% if supplier_name %}
+          <span class="badge bg-warning text-dark px-3 py-2 rounded-pill fs-6">
+            <i class="bi bi-building me-2" aria-hidden="true"></i>{{ supplier_name|upper }} DRIVER
+          </span>
+        {% else %}
+          <span class="badge bg-danger px-3 py-2 rounded-pill fs-6">
+            <i class="bi bi-exclamation-triangle me-2" aria-hidden="true"></i>SUPPLIER NOT ASSIGNED
+          </span>
+        {% endif %}
+      </div>
+    </header>
+  </div>
+
+  <div class="col-12">
+    <section class="card card-modern p-4">
+      <h2 class="h5 fw-bold text-white mb-3"><i class="bi bi-inbox text-warning me-2"></i>Assigned Orders</h2>
       {% for order in assigned_orders %}
-        <div class="border rounded p-3 mb-3">
+        <div class="border border-secondary border-opacity-25 rounded-3 p-3 mb-3">
           <div class="text-white fw-semibold">Order #{{ order.pk }} — {{ order.get_request_type_display }}</div>
           <div class="text-secondary small">
             Customer: @{{ order.user.username }} — {{ order.get_tank_size_display }} — {{ order.get_lpg_brand_display }}
@@ -24,11 +43,16 @@
           </form>
         </div>
       {% empty %}
-        <p class="text-secondary mb-0">You have no active assigned orders.</p>
+        <p class="text-secondary mb-0">You have no newly assigned orders.</p>
       {% endfor %}
-      <h2 class="h5 text-white mt-4">Delivering Orders</h2>
+    </section>
+  </div>
+
+  <div class="col-12">
+    <section class="card card-modern p-4">
+      <h2 class="h5 fw-bold text-white mb-3"><i class="bi bi-truck text-info me-2"></i>Delivering Orders</h2>
       {% for order in delivering_orders %}
-        <div class="border border-info rounded p-3 mb-3">
+        <div class="border border-info border-opacity-50 rounded-3 p-3 mb-3">
           <div class="text-white fw-semibold">Order #{{ order.pk }} — {{ order.get_request_type_display }}</div>
           <div class="text-secondary small">
             Customer: @{{ order.user.username }} — {{ order.get_tank_size_display }} — {{ order.get_lpg_brand_display }}
@@ -39,9 +63,9 @@
           </form>
         </div>
       {% empty %}
-        <p class="text-secondary mb-0">You have no delivering orders.</p>
+        <p class="text-secondary mb-0">You have no orders currently in delivery.</p>
       {% endfor %}
-    </div>
+    </section>
   </div>
 </div>
 {% endblock %}

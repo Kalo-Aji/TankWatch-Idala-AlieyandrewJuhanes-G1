@@ -34,10 +34,7 @@ class CustomUserCreationForm(UserCreationForm):
         widget=forms.TextInput(attrs={"placeholder": "e.g. +1 555 123 4567"}),
     )
     role = forms.ChoiceField(
-        choices=[
-            (CustomUser.Role.MEMBER, "Client / Member"),
-            (CustomUser.Role.OPERATOR, "Tank Operator / Staff"),
-        ],
+        choices=CustomUser.Role.choices,
         initial=CustomUser.Role.MEMBER,
         label="Account Role",
         help_text="Select your role to access the corresponding dashboard.",
@@ -84,10 +81,7 @@ class PublicUserCreationForm(CustomUserCreationForm):
     def __init__(self, *args, request=None, **kwargs):
         self.request = request
         super().__init__(*args, **kwargs)
-        self.fields["role"].choices = [
-            (CustomUser.Role.MEMBER, "Client / Member"),
-            (CustomUser.Role.OPERATOR, "Tank Operator / Staff"),
-        ]
+        self.fields.pop("role", None)
 
     def _attempt_cache_key(self):
         remote_addr = self.request.META.get("REMOTE_ADDR", "") if self.request else ""

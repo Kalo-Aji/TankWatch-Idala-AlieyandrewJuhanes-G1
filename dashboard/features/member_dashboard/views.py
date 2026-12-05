@@ -28,7 +28,7 @@ from dashboard.features.shared.access import RoleRequiredMixin
 
 class MemberDashboardView(RoleRequiredMixin, TemplateView):
     template_name = "dashboard/member_dashboard.html"
-    allowed_roles = [CustomUser.Role.MEMBER, CustomUser.Role.STUDENT]
+    allowed_roles = [CustomUser.Role.MEMBER]
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -100,7 +100,7 @@ class MemberDashboardView(RoleRequiredMixin, TemplateView):
 
 
 class ConsumptionRecordUpdateView(RoleRequiredMixin, View):
-    allowed_roles = [CustomUser.Role.MEMBER, CustomUser.Role.STUDENT]
+    allowed_roles = [CustomUser.Role.MEMBER]
     template_name = "dashboard/edit_consumption.html"
 
     def get(self, request, *args, **kwargs):
@@ -162,7 +162,7 @@ class ConsumptionRecordUpdateView(RoleRequiredMixin, View):
 
 
 class ConsumptionRecordDeleteView(RoleRequiredMixin, View):
-    allowed_roles = [CustomUser.Role.MEMBER, CustomUser.Role.STUDENT]
+    allowed_roles = [CustomUser.Role.MEMBER]
 
     def post(self, request, *args, **kwargs):
         with transaction.atomic():
@@ -185,7 +185,7 @@ class ConsumptionRecordDeleteView(RoleRequiredMixin, View):
 
 
 class LPGSupplyRequestView(RoleRequiredMixin, View):
-    allowed_roles = [CustomUser.Role.MEMBER, CustomUser.Role.STUDENT]
+    allowed_roles = [CustomUser.Role.MEMBER]
 
     def post(self, request, *args, **kwargs):
         tank = MemberTank.objects.filter(user=request.user).first()
@@ -239,14 +239,14 @@ class LPGSupplyRequestView(RoleRequiredMixin, View):
 
         messages.success(
             request,
-            f"Your {supply_request.get_request_type_display().lower()} is now processing in TankWatch.",
+            "Your order has been placed successfully.",
         )
         return redirect("member_dashboard")
 
 
 class MemberOrderHistoryView(RoleRequiredMixin, TemplateView):
     template_name = "dashboard/order_history.html"
-    allowed_roles = [CustomUser.Role.MEMBER, CustomUser.Role.STUDENT]
+    allowed_roles = [CustomUser.Role.MEMBER]
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -259,7 +259,7 @@ class MemberOrderHistoryView(RoleRequiredMixin, TemplateView):
 
 class MemberOrderDetailView(RoleRequiredMixin, TemplateView):
     template_name = "dashboard/order_detail.html"
-    allowed_roles = [CustomUser.Role.MEMBER, CustomUser.Role.STUDENT]
+    allowed_roles = [CustomUser.Role.MEMBER]
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -301,7 +301,7 @@ class MemberOrderDetailView(RoleRequiredMixin, TemplateView):
 
 
 class MemberOrderDeleteView(RoleRequiredMixin, View):
-    allowed_roles = [CustomUser.Role.MEMBER, CustomUser.Role.STUDENT]
+    allowed_roles = [CustomUser.Role.MEMBER]
 
     def post(self, request, pk, *args, **kwargs):
         with transaction.atomic():
@@ -327,7 +327,7 @@ class MemberOrderDeleteView(RoleRequiredMixin, View):
 
 @method_decorator(never_cache, name="dispatch")
 class MemberTankStatusView(RoleRequiredMixin, View):
-    allowed_roles = [CustomUser.Role.MEMBER, CustomUser.Role.STUDENT]
+    allowed_roles = [CustomUser.Role.MEMBER]
 
     def get(self, request, *args, **kwargs):
         tank = get_object_or_404(MemberTank, user=request.user)
