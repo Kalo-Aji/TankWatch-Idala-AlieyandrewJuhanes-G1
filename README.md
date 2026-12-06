@@ -55,13 +55,56 @@ custom admin console.
 
 ## Database configuration
 
-SQLite is the default for local development. To use PostgreSQL or Supabase,
-set `USE_SQLITE=False` in `.env` and configure either `DATABASE_URL` or the
-individual `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, and `DB_PORT`
-variables. Set `DB_SSL_REQUIRE=True` when the database provider requires SSL.
-Run `python manage.py migrate` after configuring the database.
+SQLite is the default for local development. To use Supabase, copy the
+**Session Pooler** URI from the Supabase dashboard (use the session pooler on
+port `5432`) into the private `.env` file:
+
+```dotenv
+USE_SQLITE=False
+DATABASE_URL=postgresql://postgres.<project-ref>:<encoded-password>@aws-0-<region>.pooler.supabase.com:5432/postgres
+DB_SSL_REQUIRE=True
+```
+
+Replace the placeholders with the URI Supabase provides; URL-encode reserved
+characters in the database password. Do not commit or share the completed URI.
+The `dj-database-url` settings parse the PostgreSQL URI and add `sslmode=require`
+when `DB_SSL_REQUIRE=True`. `psycopg2-binary` supplies Django's PostgreSQL
+driver. To return to local SQLite, set `USE_SQLITE=True`.
+
+After configuring `.env`, verify and migrate the selected database:
+
+```powershell
+python manage.py check
+python manage.py migrate
+```
+
+`python manage.py check` validates Django configuration but does not prove that
+the Supabase database is reachable; successful migrations confirm connectivity
+and apply the schema.
 
 Never commit `.env` or database credentials.
+
+## Deploying to Render
+
+The repository includes a Render Blueprint (`render.yaml`) and build script
+(`build.sh`). In Render, create a Blueprint from this repository and provide
+`DATABASE_URL` as the Supabase **Session Pooler** connection URI (port `5432`).
+The Blueprint generates `SECRET_KEY` and sets production security options.
+Render supplies `RENDER_EXTERNAL_HOSTNAME`; Django uses it for allowed hosts
+and CSRF trusted origins.
+For a custom domain, add its hostname to `ALLOWED_HOSTS` and its HTTPS origin
+to `CSRF_TRUSTED_ORIGINS` in the Render environment.
+
+The build installs dependencies, collects static files, and applies database
+migrations. After the first successful deploy, create an administrator from
+the Render service Shell:
+
+```sh
+python manage.py createsuperuser
+```
+
+The SQLite setting remains available for local development. Render's
+filesystem is not persistent, so do not use SQLite as the production database.
 
 ## Tests and checks
 
