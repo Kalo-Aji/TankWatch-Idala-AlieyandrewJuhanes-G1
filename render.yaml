@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: tankwatch
+    runtime: python
+    plan: free
+    buildCommand: bash build.sh
+    startCommand: gunicorn tankwatch.wsgi:application
+    envVars:
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DEBUG
+        value: "False"
+      - key: USE_SQLITE
+        value: "False"
+      - key: DB_SSL_REQUIRE
+        value: "True"
+      - key: TRUST_X_FORWARDED_PROTO
+        value: "True"
+      - key: SECURE_HSTS_SECONDS
+        value: "31536000"
+      - key: DATABASE_URL
+        sync: false
