@@ -1,6 +1,6 @@
 # TankWatch
 
-TankWatch is a Django application for account-specific LPG tank simulation and
+TankWatch is a Django application for account-specific LPG tank
 usage tracking. Members can record consumption, review their consumption
 history, and edit or delete their own records. Changes update their remaining
 tank balance. Administrators can view member levels and adjust a member's

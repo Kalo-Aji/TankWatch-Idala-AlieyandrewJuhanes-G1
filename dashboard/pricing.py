@@ -1,6 +1,6 @@
 from decimal import Decimal
 
-from dashboard.features.member_dashboard.models import LPGSupplyRequest
+from dashboard.models import LPGSupplyRequest
 
 
 DELIVERY_FEE = Decimal("0.00")
