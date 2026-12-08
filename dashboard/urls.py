@@ -1,7 +1,138 @@
-from django.urls import include, path
+from django.urls import path
+
+from dashboard.views import (
+    AdminDashboardView,
+    ConsumptionRecordDeleteView,
+    ConsumptionRecordUpdateView,
+    DashboardDispatchView,
+    DriverCompleteOrderView,
+    DriverDashboardView,
+    DriverRespondToOrderView,
+    LPGSupplyRequestView,
+    MemberDashboardView,
+    MemberOrderDeleteView,
+    MemberOrderDetailView,
+    MemberOrderHistoryView,
+    MemberTankStatusView,
+    SupplierAssignOrderView,
+    SupplierDashboardView,
+    SupplierDriverCreateView,
+    SupplierDriverStatusView,
+    SupplierDriverUpdateView,
+    SupplierOrderHistoryView,
+    SupplierProductCreateView,
+    SupplierProductListView,
+    SupplierProductStatusView,
+    SupplierProductUpdateView,
+)
 
 urlpatterns = [
-    path("", include("dashboard.features.dashboard_dispatch.urls")),
-    path("", include("dashboard.features.admin_dashboard.urls")),
-    path("", include("dashboard.features.member_dashboard.urls")),
+    path("", DashboardDispatchView.as_view(), name="dashboard_dispatch"),
+    path("dashboard/", DashboardDispatchView.as_view(), name="dashboard"),
+    path("dashboard/admin/", AdminDashboardView.as_view(), name="admin_dashboard"),
+    path(
+        "dashboard/member/supply-request/",
+        LPGSupplyRequestView.as_view(),
+        name="member_supply_request",
+    ),
+    path(
+        "dashboard/member/tank-status/",
+        MemberTankStatusView.as_view(),
+        name="member_tank_status",
+    ),
+    path(
+        "dashboard/member/consumption/<int:pk>/edit/",
+        ConsumptionRecordUpdateView.as_view(),
+        name="consumption_edit",
+    ),
+    path(
+        "dashboard/member/consumption/<int:pk>/delete/",
+        ConsumptionRecordDeleteView.as_view(),
+        name="consumption_delete",
+    ),
+    path(
+        "dashboard/member/",
+        MemberDashboardView.as_view(),
+        name="member_dashboard",
+    ),
+    path(
+        "dashboard/member/order-history/",
+        MemberOrderHistoryView.as_view(),
+        name="member_order_history",
+    ),
+    path(
+        "dashboard/member/orders/<int:pk>/",
+        MemberOrderDetailView.as_view(),
+        name="member_order_detail",
+    ),
+    path(
+        "dashboard/member/orders/<int:pk>/cancel/",
+        MemberOrderDeleteView.as_view(),
+        name="member_order_delete",
+    ),
+    path(
+        "supplier-dashboard/",
+        SupplierDashboardView.as_view(),
+        name="supplier_dashboard",
+    ),
+    path(
+        "supplier-dashboard/order-history/",
+        SupplierOrderHistoryView.as_view(),
+        name="supplier_order_history",
+    ),
+    path(
+        "supplier-dashboard/orders/<int:pk>/assign/",
+        SupplierAssignOrderView.as_view(),
+        name="supplier_order_assign",
+    ),
+    path(
+        "supplier-dashboard/drivers/create/",
+        SupplierDriverCreateView.as_view(),
+        name="supplier_driver_create",
+    ),
+    path(
+        "supplier-dashboard/drivers/<int:pk>/edit/",
+        SupplierDriverUpdateView.as_view(),
+        name="supplier_driver_edit",
+    ),
+    path(
+        "supplier-dashboard/drivers/<int:pk>/toggle-status/",
+        SupplierDriverStatusView.as_view(),
+        name="supplier_driver_status",
+    ),
+    path(
+        "supplier-dashboard/products/",
+        SupplierProductListView.as_view(),
+        name="supplier_products",
+    ),
+    path(
+        "supplier-dashboard/products/create/",
+        SupplierProductCreateView.as_view(),
+        name="supplier_product_create",
+    ),
+    path(
+        "supplier-dashboard/products/<int:pk>/edit/",
+        SupplierProductUpdateView.as_view(),
+        name="supplier_product_edit",
+    ),
+    path(
+        "supplier-dashboard/products/<int:pk>/toggle-status/",
+        SupplierProductStatusView.as_view(),
+        name="supplier_product_status",
+    ),
+    path(
+        "driver-dashboard/",
+        DriverDashboardView.as_view(),
+        name="driver_dashboard",
+    ),
+    path(
+        "driver-dashboard/orders/<int:pk>/complete/",
+        DriverCompleteOrderView.as_view(),
+        name="driver_order_complete",
+    ),
+    path(
+        "driver-dashboard/orders/<int:pk>/respond/",
+        DriverRespondToOrderView.as_view(),
+        name="driver_order_respond",
+    ),
 ]

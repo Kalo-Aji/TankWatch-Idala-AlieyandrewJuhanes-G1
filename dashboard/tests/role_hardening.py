@@ -3,8 +3,8 @@ from django.test import RequestFactory, TestCase
 from django.urls import reverse
 
 from accounts.models import CustomUser, Supplier
-from dashboard.features.dashboard_dispatch.views import server_error
-from dashboard.features.member_dashboard.models import MemberTank
+from dashboard.views import server_error
+from dashboard.models import MemberTank
 
 
 class RoleDashboardHardeningTests(TestCase):
