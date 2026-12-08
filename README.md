@@ -119,3 +119,48 @@ Run Django's configuration check:
 ```powershell
 python manage.py check
 ```
+## Deploment Link
+https://tankwatch.onrender.com
+
+## Test Accounts Per Role
+Role: Admin
+Username: Admin
+Password: iamadmin123
+
+Role: Supplier
+Username: Petron
+Password: iampetron123
+
+Role: Driver
+Username: Driver
+Password: iamdriver123
+
+Role: Client
+Username: Client
+Password: iamclient123
+
+## Deployment Steps
+
+The production service is hosted on Render and uses Supabase PostgreSQL. The
+Render Blueprint is configured to deploy the `main` branch.
+
+1. Push the application code and `render.yaml` to the GitHub repository's
+   `main` branch. Keep `.env` and database credentials out of Git.
+2. In Render, create or sync the Blueprint using this repository and its
+   `render.yaml`. Confirm the web service is set to deploy from `main`.
+3. In the Render service's environment settings, provide `DATABASE_URL` using
+   the Supabase **Session Pooler** connection URI on port `5432`. The Blueprint
+   generates `SECRET_KEY` and configures the production settings. Do not put
+   the database URI in `render.yaml` or commit it to the repository.
+4. Deploy the service. The `build.sh` script installs the requirements,
+   collects static files, and applies Django database migrations. Render then
+   starts the application with Gunicorn.
+5. In Render's deployment page, confirm the latest deployment succeeds and
+   that the live service is associated with the `main` branch. Open the
+   deployment link above and verify the site loads.
+6. If no administrator account exists, create one from the Render service
+   Shell with `python manage.py createsuperuser`.
+
+Render's filesystem is not persistent, so production data must stay in
+Supabase rather than the local SQLite database. With Auto-Deploy enabled, new
+commits pushed to `main` trigger a deployment.
