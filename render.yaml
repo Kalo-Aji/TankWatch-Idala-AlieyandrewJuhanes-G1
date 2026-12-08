@@ -1,6 +1,7 @@
 services:
   - type: web
     name: tankwatch
+    branch: main
     runtime: python
     plan: free
     buildCommand: bash build.sh
