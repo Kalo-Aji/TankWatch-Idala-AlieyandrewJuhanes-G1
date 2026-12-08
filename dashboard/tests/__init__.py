@@ -1,9 +1,6 @@
-from dashboard.features.member_dashboard.tests import MemberConsumptionTests
-
-__all__ = ["MemberConsumptionTests"]
-from dashboard.features.admin_console.tests import AdminConsoleFeatureTests
-from dashboard.features.admin_dashboard.tests import AdminDashboardFeatureTests
-from dashboard.features.member_dashboard.tests import MemberConsumptionTests
+from dashboard.tests.admin_console import AdminConsoleFeatureTests
+from dashboard.tests.admin_dashboard import AdminDashboardFeatureTests
+from dashboard.tests.member_dashboard import MemberConsumptionTests
 from dashboard.tests.refill_replacement import MemberSupplyRequestTests
 from dashboard.tests.role_hardening import RoleDashboardHardeningTests
 
